@@ -147,6 +147,19 @@ test("phases, dates and ids are enforced by the database", async () => {
   await resetReports();
 });
 
+test("site covers and phase icons are constrained to safe values", async () => {
+  const svc = admin();
+  for (const bad of ["javascript:alert(1)", "http://example.com/x.png", "//evil.test/x.png", "data:image/svg+xml,x"])
+    assert.ok((await svc.from("sites").update({ cover_url: bad }).eq("id", ids.C)).error, bad);
+  assert.ok((await svc.from("phases").update({ icon: "rocket" }).eq("id", ids.phC1)).error);
+  const db = await signIn("foreman");
+  assert.equal(ok(await db.from("sites").select("cover_url").eq("id", ids.A))[0].cover_url, "/sites/site-a.svg");
+  assert.ok((await db.from("sites").update({ cover_url: "/x.svg" }).eq("id", ids.A)).error, "clients cannot change covers");
+  assert.ok((await db.from("phases").update({ icon: "paint" }).eq("id", ids.phA1).select()).error
+    || ok(await db.from("phases").update({ icon: "paint" }).eq("id", ids.phA1).select()).length === 0);
+  assert.equal(ok(await db.from("phases").select("icon").eq("id", ids.phA1))[0].icon, "foundation");
+});
+
 test("no work today needs a reason and only applies before anything is submitted", async () => {
   const head = await signIn("sitehead"), foreman = await signIn("foreman");
   const b = await report(head, ids.B);

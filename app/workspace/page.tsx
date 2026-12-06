@@ -4,6 +4,7 @@ import { bkkDate, thaiDate } from "@/lib/dates";
 import { t } from "@/lib/i18n";
 import { Icon } from "@/lib/icons";
 import { Empty, Shell, Status, type ReportState } from "../_components/Shell";
+import { PhotoStrip, SiteCover } from "../_components/SiteCover";
 
 export default async function Today() {
   const { db, user } = await session();
@@ -16,14 +17,20 @@ export default async function Today() {
   ]);
   if (tasks.error) throw Error("ไม่สามารถโหลดงานได้");
   const ids = sites.map((s) => s.id);
-  const [reports, entries] = ids.length
+  const [reports, entries, photos] = ids.length
     ? await Promise.all([
         db.from("daily_reports").select("id,site_id,status").eq("work_date", today).in("site_id", ids),
         db.from("report_entries").select("site_id,status,author_id,daily_reports!inner(work_date)")
           .eq("daily_reports.work_date", today).in("site_id", ids),
+        // Newest submitted photos across the user's sites: card cover fallback and today's strip.
+        db.from("attachments").select("id,site_id,added_at,report_entries!inner(status)")
+          .eq("report_entries.status", "submitted").in("site_id", ids)
+          .order("added_at", { ascending: false }).limit(200),
       ])
-    : [{ data: [] }, { data: [] }];
+    : [{ data: [] }, { data: [] }, { data: [] }];
   const reportOf = new Map((reports.data ?? []).map((r) => [r.site_id, r]));
+  const photosOf = new Map<string, { id: string; added_at: string }[]>();
+  for (const p of photos.data ?? []) photosOf.set(p.site_id, [...(photosOf.get(p.site_id) ?? []), p]);
 
   function stateOf(siteId: string): { state: ReportState; sent: number } {
     const mine = (entries.data ?? []).filter((e) => e.site_id === siteId);
@@ -50,9 +57,14 @@ export default async function Today() {
           {sites.map((site) => {
             const { state, sent } = stateOf(site.id);
             const href = `/sites/${site.id}/${today}`;
+            const all = photosOf.get(site.id) ?? [];
+            const todays = all.filter((p) => bkkDate(new Date(p.added_at)) === today).map((p) => p.id);
             return (
               <li key={site.id} className="site">
-                <div className="site-head">
+                <SiteCover name={site.name} seed={site.id} coverUrl={site.cover} photoId={all[0]?.id}>
+                  <Status state={state} />
+                </SiteCover>
+                <div className="site-body">
                   <div>
                     <h2 className="site-name">{site.name}</h2>
                     <p className="site-meta">
@@ -60,15 +72,15 @@ export default async function Today() {
                         .filter(Boolean).join(" · ")}
                     </p>
                   </div>
-                  <Status state={state} />
+                  <PhotoStrip ids={todays} label={t("today.photosToday")} />
+                  {state !== "no_work" && (
+                    <Link className="btn btn-lg btn-block" href={href + "/new"}>
+                      <Icon name="camera" size={22} />
+                      {t("today.capture")}
+                    </Link>
+                  )}
+                  <Link className="btn btn-ghost btn-block" href={href}>{t("today.open")}</Link>
                 </div>
-                {state !== "no_work" && (
-                  <Link className="btn btn-lg btn-block" href={href + "/new"}>
-                    <Icon name="camera" size={22} />
-                    {t("today.capture")}
-                  </Link>
-                )}
-                <Link className="btn btn-ghost btn-block" href={href}>{t("today.open")}</Link>
               </li>
             );
           })}

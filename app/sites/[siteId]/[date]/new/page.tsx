@@ -15,7 +15,7 @@ export default async function NewEntry({ params, searchParams }: {
   if (!site || !isWorkDate(date)) notFound();
   const { db, user } = await session();
   const [phases, report] = await Promise.all([
-    db.from("phases").select("id,name").eq("site_id", siteId).is("closed_at", null).order("position"),
+    db.from("phases").select("id,name,icon").eq("site_id", siteId).is("closed_at", null).order("position"),
     db.from("daily_reports").select("status").eq("site_id", siteId).eq("work_date", date).maybeSingle(),
   ]);
   if (report.data?.status === "no_work") redirect(`/sites/${siteId}/${date}`);

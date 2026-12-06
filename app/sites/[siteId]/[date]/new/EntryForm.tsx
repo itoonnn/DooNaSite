@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { compress, deleteDraft, draftKey, loadDraft, saveDraft, type LocalDraft, type LocalPhoto } from "@/lib/draft-store";
 import { removeRemotePhoto, syncEntry, type Progress } from "@/lib/entry-sync";
 import { errorKey, t, type MessageKey } from "@/lib/i18n";
-import { Icon } from "@/lib/icons";
+import { Icon, phaseIcon } from "@/lib/icons";
 import { useDictation } from "./useDictation";
 
 export type ServerEntry = {
@@ -22,7 +22,7 @@ type Step = "capture" | "review" | "sent";
 // device until the server confirms, so a reload or lost signal loses nothing.
 export default function EntryForm({ userId, siteId, siteName, date, dateLabel, phases, initial, entryId }: {
   userId: string; siteId: string; siteName: string; date: string; dateLabel: string;
-  phases: { id: string; name: string }[]; initial: ServerEntry | null; entryId: string;
+  phases: { id: string; name: string; icon: string }[]; initial: ServerEntry | null; entryId: string;
 }) {
   const db = useMemo(() => createClient(), []);
   const key = draftKey(userId, entryId);
@@ -175,7 +175,10 @@ export default function EntryForm({ userId, siteId, siteName, date, dateLabel, p
         <h2 className="section-title">{t("entry.reviewTitle")}</h2>
         <article className="entry">
           <div className="row spread">
-            <strong>{phase?.name}</strong>
+            <span className="row">
+              <span className="phase-badge sm"><Icon name={phaseIcon(phase?.icon)} size={20} /></span>
+              <strong>{phase?.name}</strong>
+            </span>
             <span className="muted">{siteName} · {dateLabel}</span>
           </div>
           <div className="entry-photos">
@@ -263,7 +266,10 @@ export default function EntryForm({ userId, siteId, siteName, date, dateLabel, p
       <div className="card">
         {phase && !pickPhase ? (
           <div className="row spread">
-            <span><span className="hint">{t("entry.phase")}</span><br /><strong>{phase.name}</strong></span>
+            <span className="row">
+              <span className="phase-badge"><Icon name={phaseIcon(phase.icon)} size={28} /></span>
+              <span><span className="hint">{t("entry.phase")}</span><br /><strong>{phase.name}</strong></span>
+            </span>
             {phases.length > 1 && (
               <button type="button" className="btn btn-ghost" onClick={() => setPickPhase(true)}>{t("entry.changePhase")}</button>
             )}
@@ -271,12 +277,12 @@ export default function EntryForm({ userId, siteId, siteName, date, dateLabel, p
         ) : (
           <fieldset className="plain">
             <legend className="label">{t("entry.phase")}</legend>
-            <div className="chips">
+            <div className="phase-tiles">
               {phases.map((p) => (
-                <label key={p.id} className="chip">
+                <label key={p.id} className="tile">
                   <input type="radio" name="phase" value={p.id} checked={fields.phaseId === p.id}
                     onChange={(e) => { set("phaseId")(e); setPickPhase(false); }} />
-                  <span>{fields.phaseId === p.id && <Icon name="check" size={16} />}{p.name}</span>
+                  <span><Icon name={phaseIcon(p.icon)} size={32} />{p.name}</span>
                 </label>
               ))}
             </div>

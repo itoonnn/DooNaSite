@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 
 export type Role = "chief" | "site_head" | "foreman";
-export type StaffSite = { id: string; name: string; role: Role; project: string | null };
+export type StaffSite = { id: string; name: string; role: Role; project: string | null; cover: string | null };
 
 // One Supabase client and user per request; pages redirect when signed out.
 export const session = cache(async () => {
@@ -18,7 +18,7 @@ export const session = cache(async () => {
 export const staffSites = cache(async (): Promise<StaffSite[]> => {
   const { db, user } = await session();
   const [sites, members, heads, projects] = await Promise.all([
-    db.from("sites").select("id,name,org_id,project_id").order("name"),
+    db.from("sites").select("id,name,org_id,project_id,cover_url").order("name"),
     db.from("site_members").select("site_id,role").eq("user_id", user.id),
     db.from("org_heads").select("org_id").eq("user_id", user.id),
     db.from("projects").select("id,name"),
@@ -29,7 +29,7 @@ export const staffSites = cache(async (): Promise<StaffSite[]> => {
   const projectName = new Map(projects.data.map((p) => [p.id, p.name]));
   return sites.data.flatMap((s) => {
     const role: Role | undefined = headOrgs.has(s.org_id) ? "chief" : roleOf.get(s.id);
-    return role ? [{ id: s.id, name: s.name, role, project: projectName.get(s.project_id) ?? null }] : [];
+    return role ? [{ id: s.id, name: s.name, role, project: projectName.get(s.project_id) ?? null, cover: s.cover_url }] : [];
   });
 });
 

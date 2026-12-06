@@ -21,10 +21,25 @@ const paths = {
   people: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c1-3.5 3.5-5 6.5-5s5.5 1.5 6.5 5M16 4.5a3.5 3.5 0 0 1 0 6.5M18 15c2 .7 3.2 2.3 3.8 5",
   pin: "M12 21s7-6 7-11a7 7 0 1 0-14 0c0 5 7 11 7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
   mic: "M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3zM5 11a7 7 0 0 0 14 0M12 18v3",
+  // Phase icons (fixed set, picked by the owner for each site phase)
+  foundation: "M3 20h18M5 20v-4h14v4M8 16v-4h8v4M10 12V8h4v4",
+  structure: "M5 21V9M19 21V9M5 9l7-5 7 5M5 15h14M9 21v-6M15 21v-6",
+  electrical: "M13 3L5 14h6l-1 7 8-11h-6z",
+  plumbing: "M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z",
+  roof: "M2 13l10-8 10 8M6 11v9h12v-9",
+  wall: "M3 5h18v14H3zM3 10h18M3 15h18M9 5v5M15 10v5M9 15v4",
+  floor: "M3 8l9-4 9 4-9 4zM3 12l9 4 9-4M3 16l9 4 9-4",
+  paint: "M5 4h12v5H5zM17 6.5h3v4h-8v3M12 13.5v7",
+  demolish: "M14 5l5 5M4 20l9-9M11 7l6-3 3 3-3 6z",
+  build: "M4 18h16v2H4zM6 18a6 6 0 0 1 12 0M12 8v4",
   wifiOff: "M3 3l18 18M8.5 16.5a5 5 0 0 1 7 0M5 12.5a10 10 0 0 1 4.2-2.4M19 12.5a10 10 0 0 0-3-2M12 20h.01",
 } as const;
 
 export type IconName = keyof typeof paths;
+
+const phaseIcons = new Set(["foundation","structure","electrical","plumbing","roof","wall","floor","paint","demolish","build"]);
+export const phaseIcon = (name: string | null | undefined): IconName =>
+  (name && phaseIcons.has(name) ? name : "build") as IconName;
 
 export function Icon({ name, size = 20, ...rest }: { name: IconName; size?: number } & SVGProps<SVGSVGElement>) {
   return (

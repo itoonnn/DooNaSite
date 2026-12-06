@@ -57,7 +57,7 @@ values(lower('<invite email>'),'<site UUID>','foreman', now()+interval '3 days')
 
 - เว็บ: https://doonasite.vercel.app (Vercel project `doonasite`) ใช้ Supabase `doonasite-staging` (ref `lciyqmpeuknkhymdlriy`, ap-southeast-1, org Chanawee) แยกจากข้อมูลหน้างานจริง
 - ค่าลับของ staging อยู่ใน `.env.staging.local` (gitignored) รวม `TEST_PASSWORD` ของบัญชีทดลอง `phase1-ROLE@example.test`
-- อัปเดต schema: `supabase db push --remote` (ตั้ง `SUPABASE_DB_PASSWORD` จากไฟล์ข้างต้น) ใส่ข้อมูลทดลอง: `FIXTURES_ALLOW_REMOTE=lciyqmpeuknkhymdlriy.supabase.co node --env-file=.env.staging.local scripts/seed.mjs`
+- อัปเดต schema: `supabase db push --remote` (ตั้ง `SUPABASE_DB_PASSWORD` จากไฟล์ข้างต้น) ใส่ข้อมูลทดลอง (ไม่ลบรายงานที่คนกรอกไว้): `SEED_KEEP_REPORTS=1 FIXTURES_ALLOW_REMOTE=lciyqmpeuknkhymdlriy.supabase.co node --env-file=.env.staging.local scripts/seed.mjs` ชุดทดสอบ backend ลบรายงานทุกฉบับของไซต์ทดลองก่อนและหลังรัน จึงถูกบล็อกบน staging เว้นแต่ตั้ง `FIXTURES_ALLOW_RESET=yes` ซึ่งจะลบรายงานของไซต์ทดลองทั้งหมด
 - Deploy: `vercel deploy --prod` พร้อม `--build-env`/`--env` ของ `NEXT_PUBLIC_SUPABASE_URL` และ `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` จากไฟล์ข้างต้น
 - Storage บน hosted ผ่าน CDN ที่ cache ไฟล์แยกตาม token แอปจึงดึงไฟล์ด้วย URL ใหม่ทุกครั้ง (`lib/storage.ts`) เพื่อให้ถอนสิทธิ์แล้วปิดทันที การเรียก Storage ตรงด้วย URL เดิมและ token เดิมอาจยังได้ไฟล์จาก cache จนกว่า token หมดอายุ
 - ยังต้องตั้ง Site URL และ Redirect URLs ของ Supabase Auth เป็นโดเมน Vercel ก่อนใช้ลิงก์เชิญ กู้บัญชี และ Google

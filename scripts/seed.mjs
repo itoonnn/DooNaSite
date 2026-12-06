@@ -35,27 +35,32 @@ ok(
         name: "Site " + name,
         org_id: name === "C" ? ids.foreign : ids.org,
         project_id: name === "C" ? ids.projForeign : ids.projDemo,
+        cover_url: "/sites/site-" + name.toLowerCase() + ".svg",
       })),
     ),
 );
 ok(
   await db.from("phases").upsert(
     [
-      ["phA1", "A", "งานฐานราก", 1, null],
-      ["phA2", "A", "งานโครงสร้าง", 2, null],
-      ["phAClosed", "A", "งานรื้อถอน", 0, "2026-01-01T00:00:00Z"],
-      ["phB1", "B", "งานระบบไฟฟ้า", 1, null],
-      ["phC1", "C", "Foundation", 1, null],
-    ].map(([id, site, name, position, closed_at]) => ({
+      ["phA1", "A", "งานฐานราก", 1, null, "foundation"],
+      ["phA2", "A", "งานโครงสร้าง", 2, null, "structure"],
+      ["phA3", "A", "งานผนัง", 3, null, "wall"],
+      ["phAClosed", "A", "งานรื้อถอน", 0, "2026-01-01T00:00:00Z", "demolish"],
+      ["phB1", "B", "งานระบบไฟฟ้า", 1, null, "electrical"],
+      ["phB2", "B", "งานประปา", 2, null, "plumbing"],
+      ["phC1", "C", "Foundation", 1, null, "foundation"],
+    ].map(([id, site, name, position, closed_at, icon]) => ({
       id: ids[id],
       site_id: ids[site],
       name,
       position,
       closed_at,
+      icon,
     })),
   ),
 );
-await resetReports(db);
+// Staging keeps reports people have entered; local runs start clean.
+if (!process.env.SEED_KEEP_REPORTS) await resetReports(db);
 ok(
   await db.from("org_heads").upsert({ user_id: users.chief, org_id: ids.org }),
 );

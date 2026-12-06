@@ -15,6 +15,7 @@ const th = {
   "today.record": "บันทึกงาน",
   "today.open": "ดูรายงาน",
   "today.capture": "ถ่ายรูปบันทึกงาน",
+  "today.photosToday": "รูปที่ส่งวันนี้",
   "status.none": "ยังไม่เริ่ม",
   "status.draft": "มีฉบับร่าง",
   "status.open": "ยังไม่ส่ง",

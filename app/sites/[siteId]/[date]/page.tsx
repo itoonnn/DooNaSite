@@ -3,8 +3,9 @@ import { notFound, redirect } from "next/navigation";
 import { session, staffSite } from "@/lib/data";
 import { bkkDate, isWorkDate, shiftDate, thaiDate, thaiTime } from "@/lib/dates";
 import { errorKey, t } from "@/lib/i18n";
-import { Icon } from "@/lib/icons";
+import { Icon, phaseIcon } from "@/lib/icons";
 import { Empty, Shell, Status, type ReportState } from "../../../_components/Shell";
+import { SiteCover } from "../../../_components/SiteCover";
 
 type Entry = {
   id: string; status: string; phase_id: string; phase_name: string | null; description: string;
@@ -24,7 +25,7 @@ export default async function ReportPage({ params, searchParams }: {
   const [report, phases] = await Promise.all([
     db.from("daily_reports").select("id,status,no_work_reason,submitted_at")
       .eq("site_id", siteId).eq("work_date", date).maybeSingle(),
-    db.from("phases").select("id,name").eq("site_id", siteId),
+    db.from("phases").select("id,name,icon").eq("site_id", siteId),
   ]);
   const entries: Entry[] = report.data
     ? ((await db.from("report_entries")
@@ -32,6 +33,7 @@ export default async function ReportPage({ params, searchParams }: {
         .eq("report_id", report.data.id).order("submitted_at", { ascending: true })).data ?? [])
     : [];
   const phaseName = new Map((phases.data ?? []).map((p) => [p.id, p.name]));
+  const iconOf = new Map((phases.data ?? []).map((p) => [p.id, p.icon]));
   const sent = entries.filter((e) => e.status === "submitted");
   const drafts = entries.filter((e) => e.status === "draft" && e.author_id === user.id);
   const status = report.data?.status;
@@ -61,7 +63,10 @@ export default async function ReportPage({ params, searchParams }: {
     >
       <div className="page-head">
         <div className="row spread">
-          <p className="eyebrow">{[site.project, site.name].filter(Boolean).join(" · ")}</p>
+          <div className="row">
+            <SiteCover size="avatar" name={site.name} seed={siteId} coverUrl={site.cover} />
+            <p className="eyebrow">{[site.project, site.name].filter(Boolean).join(" · ")}</p>
+          </div>
           <nav className="date-nav" aria-label="เลือกวัน">
             <Link className="icon-btn" href={`/sites/${siteId}/${prev}`} aria-label={thaiDate(prev, "medium")}>
               <Icon name="back" />
@@ -118,7 +123,10 @@ export default async function ReportPage({ params, searchParams }: {
           {sent.map((e) => (
             <article key={e.id} className="entry">
               <div className="row spread">
-                <strong>{e.phase_name ?? phaseName.get(e.phase_id)}</strong>
+                <span className="row">
+                  <span className="phase-badge sm"><Icon name={phaseIcon(iconOf.get(e.phase_id))} size={20} /></span>
+                  <strong>{e.phase_name ?? phaseName.get(e.phase_id)}</strong>
+                </span>
                 {e.submitted_at && <span className="muted">{thaiTime(e.submitted_at)}</span>}
               </div>
               {e.attachments.length > 0 && (

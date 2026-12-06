@@ -3,7 +3,7 @@ export const ids = Object.fromEntries(
   // Append only: existing positions keep their UUIDs.
   [
     "org", "foreign", "A", "B", "C", "a1", "a2", "b1", "c1",
-    "projDemo", "projForeign", "phA1", "phA2", "phB1", "phC1", "phAClosed",
+    "projDemo", "projForeign", "phA1", "phA2", "phB1", "phC1", "phAClosed", "phA3", "phB2",
   ].map((name, i) => [
     name,
     "10000000-0000-4000-8000-" + String(i + 1).padStart(12, "0"),
@@ -45,6 +45,10 @@ export function ok(r) {
 }
 // Removes every daily report (and its photos) on the fixture sites.
 export async function resetReports(db = admin()) {
+  // Deletes every report on the fixture sites. Off-machine databases (staging)
+  // may hold reports people entered, so wiping them needs an explicit opt-in.
+  if (!["localhost", "127.0.0.1"].includes(new URL(url).hostname) && process.env.FIXTURES_ALLOW_RESET !== "yes")
+    throw Error("Refusing to delete reports on a non-loopback database; set FIXTURES_ALLOW_RESET=yes to allow");
   const sites = [ids.A, ids.B, ids.C];
   // Local native Supabase starts storage lazily (~15 s); wake it before tests.
   ok(await db.storage.from("report-files").list("", { limit: 1 }));

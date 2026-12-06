@@ -22,6 +22,9 @@ test.afterAll(() => resetReports());
 test("foreman records work with a photo and the chief opens it", async ({ page, browser }) => {
   await login(page, "foreman");
   await expect(page.getByText("Site A")).toBeVisible();
+  // Every site card leads with a picture.
+  await expect(page.locator(".site").filter({ hasText: "Site A" }).locator("img.cover-img"))
+    .toHaveAttribute("src", "/sites/site-a.svg");
   // Site → photo → speak/type → check → send.
   await page.getByRole("link", { name: "ถ่ายรูปบันทึกงาน" }).click();
   await expect(page.getByRole("heading", { name: "บันทึกงาน" })).toBeVisible();
@@ -37,7 +40,15 @@ test("foreman records work with a photo and the chief opens it", async ({ page, 
   await expect(page.getByRole("button", { name: "เปลี่ยน Phase" })).toBeVisible();
 
   // The draft survives a reload on the same device.
-  await page.waitForTimeout(700);
+  // Wait until the draft is really stored on this device, not for a fixed time.
+  await expect.poll(() => page.evaluate(() => new Promise<number>((resolve) => {
+    const open = indexedDB.open("doonasite");
+    open.onsuccess = () => {
+      const all = open.result.transaction("drafts").objectStore("drafts").getAll();
+      all.onsuccess = () => resolve(all.result.filter((d) => d.description && d.photos.length && d.phaseId).length);
+    };
+    open.onerror = () => resolve(0);
+  }))).toBe(1);
   await page.reload();
   await expect(page.getByPlaceholder("ทำอะไร ที่ไหน ปริมาณเท่าไร")).toHaveValue("เทคอนกรีตฐานราก F1 จำนวน 3 ลบ.ม.");
   await expect(page.getByRole("img", { name: "รูปที่ 1" })).toBeVisible();
@@ -63,6 +74,11 @@ test("foreman records work with a photo and the chief opens it", async ({ page, 
   expect(media.status()).toBe(200);
   expect(media.headers()["cache-control"]).toContain("no-store");
 
+  // Today's card shows the photo that was just sent.
+  const reportUrl = new URL(page.url()).pathname;
+  await page.goto("/workspace");
+  await expect(page.locator(".site").filter({ hasText: "Site A" }).locator(".strip img")).toHaveCount(1);
+
   const chief = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
   await login(chief, "chief");
   const siteA = chief.locator(".site").filter({ hasText: "Site A" });
@@ -75,7 +91,6 @@ test("foreman records work with a photo and the chief opens it", async ({ page, 
   const other = await (await browser.newContext()).newPage();
   await login(other, "sitehead");
   expect((await other.request.get(src!)).status()).toBe(404);
-  const reportUrl = new URL(page.url()).pathname;
   const res = await other.goto(reportUrl);
   expect(res?.status()).toBe(404);
 });
