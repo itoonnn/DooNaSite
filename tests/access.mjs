@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { admin, ok, ids, signIn } from "../scripts/fixtures.mjs";
+import { admin, ok, ids, signIn, freshDownload } from "../scripts/fixtures.mjs";
 const matrix = {
   foreman: ["a1", "a2"],
   sitehead: ["b1"],
@@ -41,7 +41,7 @@ async function visible(db) {
 async function readable(db) {
   const names = [];
   for (const name of ["a1", "a2", "b1", "c1"])
-    if (!(await db.storage.from("work-files").download(ids[name] + "/brief.txt")).error)
+    if ((await freshDownload(db, "work-files", ids[name] + "/brief.txt")) !== null)
       names.push(name);
   return names;
 }
@@ -57,12 +57,9 @@ for (const [role, allowed] of Object.entries(matrix))
         allowed,
       );
       for (const name of ["a1", "a2", "b1", "c1"]) {
-        const file = await db.storage
-          .from("work-files")
-          .download(ids[name] + "/brief.txt");
-        if (allowed.includes(name))
-          assert.equal(await ok(file).text(), "Private " + name);
-        else assert.ok(file.error);
+        const file = await freshDownload(db, "work-files", ids[name] + "/brief.txt");
+        if (allowed.includes(name)) assert.equal(file, "Private " + name);
+        else assert.equal(file, null);
       }
       assert.deepEqual(await renamable(db), canRename[role]);
     } finally {
@@ -81,10 +78,7 @@ test("revoking a contractor removes work and file from the current session", asy
         .eq("id", ids.a1),
     );
     assert.deepEqual(ok(await db.from("assignments").select("id")), []);
-    assert.ok(
-      (await db.storage.from("work-files").download(ids.a1 + "/brief.txt"))
-        .error,
-    );
+    assert.equal(await freshDownload(db, "work-files", ids.a1 + "/brief.txt"), null);
   } finally {
     ok(
       await svc

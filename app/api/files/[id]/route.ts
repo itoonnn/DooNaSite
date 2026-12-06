@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { privateDownload } from "@/lib/storage";
 export async function GET(
   _req: Request,
   { params }: { params: Promise<{ id: string }> },
@@ -15,11 +16,9 @@ export async function GET(
     .eq("id", id)
     .maybeSingle();
   if (!data) return new Response(null, { status: 404, headers });
-  const file = await db.storage
-    .from("work-files")
-    .download(data.id + "/brief.txt");
-  if (file.error) return new Response(null, { status: 404, headers });
-  return new Response(file.data, {
+  const body = await privateDownload(db, "work-files", data.id + "/brief.txt");
+  if (!body) return new Response(null, { status: 404, headers });
+  return new Response(body, {
     headers: {
       ...headers,
       "Content-Type": "text/plain; charset=utf-8",

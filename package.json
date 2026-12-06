@@ -7,7 +7,7 @@
     "start": "next start",
     "lint": "oxlint app lib proxy.ts",
     "typecheck": "tsc --noEmit",
-    "test": "node --env-file=.env.local --test tests/access.mjs"
+    "test": "node --env-file=.env.local --test --test-concurrency=1 tests/access.mjs tests/reports.mjs"
   },
   "dependencies": {
     "next": "16.5.0",

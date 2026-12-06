@@ -1,4 +1,4 @@
-import { admin, ok, email, ids, roles, password } from "./fixtures.mjs";
+import { admin, ok, email, ids, roles, password, resetReports } from "./fixtures.mjs";
 const db = admin(),
   users = {};
 const existing = ok(await db.auth.admin.listUsers({ perPage: 1000 })).users;
@@ -21,6 +21,12 @@ ok(
   ]),
 );
 ok(
+  await db.from("projects").upsert([
+    { id: ids.projDemo, org_id: ids.org, name: "โครงการทดลอง" },
+    { id: ids.projForeign, org_id: ids.foreign, name: "Separate project" },
+  ]),
+);
+ok(
   await db
     .from("sites")
     .upsert(
@@ -28,9 +34,28 @@ ok(
         id: ids[name],
         name: "Site " + name,
         org_id: name === "C" ? ids.foreign : ids.org,
+        project_id: name === "C" ? ids.projForeign : ids.projDemo,
       })),
     ),
 );
+ok(
+  await db.from("phases").upsert(
+    [
+      ["phA1", "A", "งานฐานราก", 1, null],
+      ["phA2", "A", "งานโครงสร้าง", 2, null],
+      ["phAClosed", "A", "งานรื้อถอน", 0, "2026-01-01T00:00:00Z"],
+      ["phB1", "B", "งานระบบไฟฟ้า", 1, null],
+      ["phC1", "C", "Foundation", 1, null],
+    ].map(([id, site, name, position, closed_at]) => ({
+      id: ids[id],
+      site_id: ids[site],
+      name,
+      position,
+      closed_at,
+    })),
+  ),
+);
+await resetReports(db);
 ok(
   await db.from("org_heads").upsert({ user_id: users.chief, org_id: ids.org }),
 );

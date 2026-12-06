@@ -1,0 +1,13 @@
+.env*
+!.env.example
+supabase/.env*
+supabase/.temp
+supabase/.branches
+test-results
+playwright-report
+tests
+.agents
+.claude
+.impeccable
+.next
+node_modules

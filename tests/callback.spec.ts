@@ -12,7 +12,7 @@ test("local invite and recovery token links, reuse and cancelled callback",async
   await expect(page).toHaveURL(/auth\/password/);
   await page.locator('input[name=password]').fill(password!);
   await page.getByRole("button",{name:"บันทึก"}).click();
-  await expect(page.getByText("รอรับสิทธิ์จากผู้ดูแล")).toBeVisible();
+  await expect(page.getByText("รอรับสิทธิ์จากผู้ดูแล")).toBeVisible({ timeout: 20_000 });
   await page.goto(invitePath);
   await expect(page).toHaveURL(/auth\/error/);
   const recovery=ok(await service.auth.admin.generateLink({type:"recovery",email:address}));

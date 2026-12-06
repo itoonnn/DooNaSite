@@ -1,6 +1,7 @@
 "use client";
 import { useState, type FormEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { Mark } from "@/lib/icons";
 const labels = {
   th: [
     "เข้าสู่ระบบ",
@@ -110,49 +111,57 @@ export default function Login() {
     }
   }
   return (
-    <section lang={lang}>
-      <select
-        aria-label="ภาษา / Language"
-        value={lang}
-        onChange={(e) => language(e.target.value as keyof typeof labels)}
-      >
-        {Object.entries({
-          th: "ไทย",
-          en: "English",
-          km: "ខ្មែរ",
-          my: "မြန်မာ",
-          lo: "ລາວ",
-        }).map(([v, n]) => (
-          <option key={v} value={v}>
-            {n}
-          </option>
-        ))}
-      </select>
-      <h1>{l[0]}</h1>
-      <form onSubmit={submit}>
-        <label>
-          {l[1]}
-          <input name="email" type="email" autoComplete="username" required />
-        </label>
-        <label>
-          {l[2]}
-          <input
-            name="password"
-            type="password"
-            autoComplete="current-password"
-          />
-        </label>
-        <button disabled={busy} value="login">
-          {l[0]}
-        </button>
-        <button disabled={busy} value="google" formNoValidate>
-          {l[3]}
-        </button>
-        <button disabled={busy} value="reset">
-          {l[4]}
-        </button>
-      </form>
-      <p role="status">{message}</p>
-    </section>
+    <main className="auth" lang={lang}>
+      <div className="auth-brand">
+        <Mark size={56} />
+        <span className="brand-name">DooNaSite</span>
+        <span className="muted">ดูหน้าไซต์ · อยู่ไหนก็ดูหน้าไซต์ได้</span>
+      </div>
+      <section className="card auth-card">
+        <div className="row spread">
+          <h1 className="section-title">{l[0]}</h1>
+          <select
+            className="select"
+            style={{ width: "auto" }}
+            aria-label="ภาษา / Language"
+            value={lang}
+            onChange={(e) => language(e.target.value as keyof typeof labels)}
+          >
+            {Object.entries({
+              th: "ไทย",
+              en: "English",
+              km: "ខ្មែរ",
+              my: "မြန်မာ",
+              lo: "ລາວ",
+            }).map(([v, n]) => (
+              <option key={v} value={v}>
+                {n}
+              </option>
+            ))}
+          </select>
+        </div>
+        <form onSubmit={submit} className="section">
+          <label className="field">
+            <span className="label">{l[1]}</span>
+            <input className="input" name="email" type="email" autoComplete="username" required />
+          </label>
+          <label className="field">
+            <span className="label">{l[2]}</span>
+            <input className="input" name="password" type="password" autoComplete="current-password" />
+          </label>
+          <button className="btn btn-block" disabled={busy} value="login">
+            {l[0]}
+          </button>
+          <div className="divider">หรือ</div>
+          <button className="btn btn-secondary btn-block" disabled={busy} value="google" formNoValidate>
+            {l[3]}
+          </button>
+          <button className="btn btn-ghost btn-block" disabled={busy} value="reset">
+            {l[4]}
+          </button>
+        </form>
+        <p className={message ? "notice attention" : "visually-hidden"} role="status">{message}</p>
+      </section>
+    </main>
   );
 }

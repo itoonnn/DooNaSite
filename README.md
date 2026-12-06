@@ -1,4 +1,4 @@
-# DooNaSite · Phase 1
+# DooNaSite
 
 Next.js App Router ใช้ browser/server clients และ proxy สำหรับ cookie session จาก official [with-supabase starter](https://github.com/vercel/next.js/tree/canary/examples/with-supabase) หน้าใช้งานและกฎสิทธิ์อยู่ในโปรเจกต์นี้
 
@@ -52,6 +52,23 @@ values(lower('<invite email>'),'<site UUID>','foreman', now()+interval '3 days')
 ชุดทดสอบ SQL (`tests/invitations.sql` และ `tests/audit.sql`) รันหลัง seed ด้วย `psql -X -h 127.0.0.1 -p <db port> -U postgres -d postgres -v ON_ERROR_STOP=1 -f <ไฟล์>` ทั้งสองไฟล์ rollback เอง ใน WSL ให้ใส่ `-X` เสมอ เพราะ psql ที่มากับ Supabase native crash ("stack smashing") เมื่ออ่าน psqlrc ส่วน `supabase db query --file` รันไฟล์หลายคำสั่งไม่ได้ รัน `npx playwright install chromium` และ `npx playwright test` สำหรับ browser บน viewport มือถือ ให้ port 3000 ว่างสำหรับ webServer หยุด local stack เมื่อเสร็จด้วย `supabase stop`
 
 ฐานข้อมูลและ audit อยู่ที่ supabase/migrations หน้าล็อกอินและ callback อยู่ใน app/auth และ authenticated file endpoint อยู่ใน app/api/files สถานะการทดสอบแต่ละสภาพแวดล้อมให้ยึดจากผลการรันจริง
+
+## Staging
+
+- เว็บ: https://doonasite.vercel.app (Vercel project `doonasite`) ใช้ Supabase `doonasite-staging` (ref `lciyqmpeuknkhymdlriy`, ap-southeast-1, org Chanawee) แยกจากข้อมูลหน้างานจริง
+- ค่าลับของ staging อยู่ใน `.env.staging.local` (gitignored) รวม `TEST_PASSWORD` ของบัญชีทดลอง `phase1-ROLE@example.test`
+- อัปเดต schema: `supabase db push --remote` (ตั้ง `SUPABASE_DB_PASSWORD` จากไฟล์ข้างต้น) ใส่ข้อมูลทดลอง: `FIXTURES_ALLOW_REMOTE=lciyqmpeuknkhymdlriy.supabase.co node --env-file=.env.staging.local scripts/seed.mjs`
+- Deploy: `vercel deploy --prod` พร้อม `--build-env`/`--env` ของ `NEXT_PUBLIC_SUPABASE_URL` และ `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` จากไฟล์ข้างต้น
+- Storage บน hosted ผ่าน CDN ที่ cache ไฟล์แยกตาม token แอปจึงดึงไฟล์ด้วย URL ใหม่ทุกครั้ง (`lib/storage.ts`) เพื่อให้ถอนสิทธิ์แล้วปิดทันที การเรียก Storage ตรงด้วย URL เดิมและ token เดิมอาจยังได้ไฟล์จาก cache จนกว่า token หมดอายุ
+- ยังต้องตั้ง Site URL และ Redirect URLs ของ Supabase Auth เป็นโดเมน Vercel ก่อนใช้ลิงก์เชิญ กู้บัญชี และ Google
+
+## ผลตรวจ Phase 2 วันที่ 6 ธันวาคม 2026
+
+Migration `phase_two_reports` และ `entry_submits_report` เพิ่มโครงการ Phase หน้างาน รายงานรายวัน (unique ต่อไซต์ต่อวันตาม Asia/Bangkok) รายการที่ใช้ id จาก client รูปใน bucket `report-files` และ revision การเขียนสถานะผ่าน RPC `ensure_report`, `submit_entry`, `mark_no_work` เท่านั้น `supabase db advisors` ไม่พบปัญหา
+
+Local: lint, typecheck, build ผ่าน backend 17 กรณี (เพิ่มรายงานเดียวต่อวันเมื่อสองคนบันทึก, ส่งซ้ำไม่ซ้ำ, ไฟล์ไม่ครบส่งไม่ได้, ข้ามไซต์ไม่ได้, Phase/วันที่/ฟิลด์ล็อก, ไม่มีงานวันนี้) และ Playwright 13 กรณี รวม flow โฟร์แมน ถ่ายรูป → ข้อความ → ตรวจ → ส่ง ร่างคงอยู่หลังรีโหลด หัวหน้าเปิดรูปผ่าน `/api/media` และหัวหน้าไซต์อื่นเปิดไม่ได้
+
+ข้อจำกัด: ปุ่มพูดทดสอบได้เฉพาะว่าแสดงบนเบราว์เซอร์ที่รองรับ ยังไม่ได้ทดสอบเสียงจริงบนมือถือ เวลาถ่ายจาก EXIF ยังไม่เก็บ (taken_at ว่าง) Supabase native ใน WSL เปิด Storage/Auth แบบ lazy ครั้งแรกใช้ ~15 วินาที เทสต์จึงปลุก Storage ก่อนเริ่ม
 
 ## ผลตรวจ Phase 1 วันที่ 6 ธันวาคม 2026
 

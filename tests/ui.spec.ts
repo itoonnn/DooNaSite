@@ -1,13 +1,14 @@
 import { test, expect } from "@playwright/test";
-const cases: Record<string, string[]> = {
-  foreman: ["a1", "a2"],
-  sitehead: ["b1"],
-  chief: ["a1", "a2", "b1"],
-  contractor: ["a1"],
-  waiting: [],
-  mixed: ["a1", "a2", "b1"],
+// sites: staff sites on the today page; a1: can open assignment a1 and its file.
+const cases: Record<string, { sites: string[]; tasks: string[]; a1: boolean }> = {
+  foreman: { sites: ["Site A"], tasks: [], a1: true },
+  sitehead: { sites: ["Site B"], tasks: [], a1: false },
+  chief: { sites: ["Site A", "Site B"], tasks: [], a1: true },
+  contractor: { sites: [], tasks: ["a1"], a1: true },
+  waiting: { sites: [], tasks: [], a1: false },
+  mixed: { sites: ["Site A", "Site B"], tasks: [], a1: true },
 };
-for (const [role, allowed] of Object.entries(cases))
+for (const [role, { sites, tasks, a1 }] of Object.entries(cases))
   test(
     role + " password, refresh, deep link, file and logout",
     async ({ page }) => {
@@ -25,21 +26,22 @@ for (const [role, allowed] of Object.entries(cases))
       }
       await login();
       await page.reload();
-      await expect(page.locator("article a")).toHaveText(allowed);
-      if (!allowed.length)
+      await expect(page.locator(".site-name")).toHaveText(sites);
+      await expect(page.locator(".link-row")).toHaveText(tasks);
+      if (!sites.length && !tasks.length)
         await expect(page.getByText("รอรับสิทธิ์จากผู้ดูแล")).toBeVisible();
       const id = "10000000-0000-4000-8000-000000000006";
       await page.goto("/work/" + id);
-      if (allowed.includes("a1"))
+      if (a1)
         await expect(page.getByRole("heading", { name: "a1" })).toBeVisible();
       else
         await expect(
           page.getByRole("link", { name: "เปิดไฟล์แนบ" }),
         ).toHaveCount(0);
       expect((await page.request.get("/api/files/" + id)).status()).toBe(
-        allowed.includes("a1") ? 200 : 404,
+        a1 ? 200 : 404,
       );
-      await page.goto("/workspace");
+      await page.goto("/account");
       await page.getByRole("button", { name: /ออกจากระบบ/ }).click();
       await expect(page).toHaveURL(/auth\/login/);
       await login();
