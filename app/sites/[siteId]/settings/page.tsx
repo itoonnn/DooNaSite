@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { isManager, session, staffSite } from "@/lib/data";
@@ -84,6 +85,8 @@ export default async function SiteSettings({ params }: { params: Promise<{ siteI
 
   return (
     <Shell back={{ href: "/workspace", label: t("nav.today") }} title={t("manage.title")}>
+      <Link className="btn btn-secondary btn-block" href={`/sites/${siteId}/team`}><Icon name="people" />{t("team.open")}</Link>
+
       <section className="card">
         <span className="label">{t("manage.cover")}</span>
         <SiteCover name={site.name} seed={siteId} coverUrl={site.cover} />
@@ -171,7 +174,6 @@ export default async function SiteSettings({ params }: { params: Promise<{ siteI
             </div>
           </div>
         )}
-        <p className="hint">{t("manage.members")}</p>
       </section>
     </Shell>
   );

@@ -1409,3 +1409,38 @@ details.orig summary {
     animation-duration: 0.01ms !important;
   }
 }
+
+/* Team and invitations */
+.team-row,
+.team-task {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 12px;
+}
+.team-task { flex-direction: column; align-items: stretch; }
+.team-name { display: flex; flex-direction: column; gap: 2px; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.team-name .hint { font-weight: 400; }
+.chip-radio { position: relative; }
+.chip-radio input { position: absolute; opacity: 0; inset: 0; }
+.chip-radio span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1.5px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  font-weight: 600;
+}
+.chip-radio input:checked + span { border-color: var(--blue); background: var(--info-bg); color: var(--blue); }
+.chip-radio input:focus-visible + span { outline: 3px solid var(--blue); outline-offset: 2px; }
+.confirm summary { list-style: none; cursor: pointer; }
+.confirm summary::-webkit-details-marker { display: none; }
+.confirm-body { display: grid; gap: 8px; margin-top: 8px; max-width: 320px; }
+.invite { display: grid; gap: 10px; }
+.invite.compact { display: inline-grid; }
+.invite-link > div { display: grid; gap: 8px; min-width: 0; flex: 1; }
+.invite-link .input { font-size: 0.85rem; }
+.join-role { display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--navy); }

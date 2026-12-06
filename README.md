@@ -32,7 +32,7 @@ where email_confirmed_at is not null and lower(email)=lower('<verified head emai
 returning org_id,user_id;
 ```
 
-สำหรับคำเชิญเข้าไซต์ เตรียมรายการใน trusted SQL console แล้วส่งอีเมลเชิญผ่าน Auth Admin ตั้ง template ลิงก์ไปที่ `{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=invite` ผู้ใช้ตั้งรหัสผ่านแล้วเปิด workspace เพื่อรับสมาชิก เมื่อเข้า Google ด้วยบัญชีที่ Auth เชื่อมกับผู้ใช้เดิม membership จะอ้าง user UUID เดิม การ claim ตรวจ confirmed email จาก auth.users และวันหมดอายุใน transaction เดียว
+**ตั้งแต่ Phase 5 เชิญในแอปได้แล้ว** (ดูหัวข้อ "ทีมและคำเชิญ" ด้านล่าง) ส่วนหัวหน้าทั้งหมดคนแรกยังตั้งด้วย SQL ข้างบน วิธีเดิมด้านล่างยังใช้ได้: สำหรับคำเชิญเข้าไซต์ เตรียมรายการใน trusted SQL console แล้วส่งอีเมลเชิญผ่าน Auth Admin ตั้ง template ลิงก์ไปที่ `{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=invite` ผู้ใช้ตั้งรหัสผ่านแล้วเปิด workspace เพื่อรับสมาชิก เมื่อเข้า Google ด้วยบัญชีที่ Auth เชื่อมกับผู้ใช้เดิม membership จะอ้าง user UUID เดิม การ claim ตรวจ confirmed email จาก auth.users และวันหมดอายุใน transaction เดียว
 
 ```sql
 insert into private.invites(email,site_id,role,expires_at)
@@ -40,6 +40,17 @@ values(lower('<invite email>'),'<site UUID>','foreman', now()+interval '3 days')
 ```
 
 ถอนสิทธิ์โดยลบแถว site_members หรือ org_heads ที่เกี่ยวข้อง หรือปลด contractor_id บน assignment ตามขอบเขตที่ต้องการ ประวัติการเปลี่ยนแปลงอยู่ใน private.access_history สำหรับผู้ดูแล
+
+## ทีมและคำเชิญ (Phase 5)
+
+หน้า `/sites/<id>/team` (ปุ่ม "ทีม คำเชิญ และงานผู้รับเหมา" ในหน้าจัดการไซต์)
+- หัวหน้าทั้งหมด: เชิญโฟร์แมน/หัวหน้าไซต์ด้วยอีเมล เปลี่ยนบทบาท นำออก (เรื่องค้างที่มอบให้คนนั้นกลับไปที่หัวหน้า) ยกเลิกหรือสร้างลิงก์ใหม่
+- หัวหน้าทั้งหมดและหัวหน้าไซต์: เพิ่มงานผู้รับเหมา เชิญผู้รับเหมาเข้างานนั้น และนำผู้รับเหมาออก
+- คำเชิญให้ **ลิงก์** ไปส่งเอง (LINE/SMS/คัดลอก) ไม่ต้องมีบริการส่งอีเมล ลิงก์ใช้ได้ 14 วัน แสดงครั้งเดียว ฐานข้อมูลเก็บแค่ hash ของ token สร้างใหม่แล้วลิงก์เก่าใช้ไม่ได้
+- คนที่เปิดลิงก์ (`/auth/join/<token>`) ตั้งรหัสผ่านแล้วเข้าระบบทันที บัญชีถูกสร้างแบบยืนยันอีเมลแล้ว เพราะถือว่าลิงก์คือหลักฐานว่าเป็นเจ้าของอีเมล (หัวหน้าต้องส่งให้คนที่ถูกต้อง) ถ้าอีเมลมีบัญชีอยู่แล้วให้เข้าสู่ระบบตามปกติ ไซต์จะขึ้นเอง
+- ทุกการกระทำตรวจสิทธิ์ซ้ำในฐานข้อมูล (RPC `invite_member`, `cancel_invite`, `site_team`, `set_member_role`, `remove_member`, `remove_contractor`) และบันทึกใน `private.access_history`
+- ฝั่ง server ต้องมี `SUPABASE_SECRET_KEY` (ใช้เฉพาะหน้า join: อ่านคำเชิญจาก token และสร้างบัญชี) ตั้งบน Vercel production แล้ว ห้ามใส่ใน `NEXT_PUBLIC_*`
+- ยังไม่มี: เพิ่มหัวหน้าทั้งหมดคนอื่นในแอป, ปิด/ลบงานผู้รับเหมา, หน้าจัดการโครงการ
 
 ## Google และ recovery
 
@@ -78,6 +89,10 @@ adapter `google` เรียก Cloud Translation API v2 (NMT) ส่งคี�
 ตูนอนุมัติให้ใช้ Claude API เมื่อ 6 ธ.ค. 2026 adapter `claude` ใน `lib/translate.ts` เรียก Claude Opus 5.5 (effort low) ผ่าน `@anthropic-ai/sdk` 1.17.0 พร้อม server-side fallback เมื่อโมเดลหลักปฏิเสธ คำสั่งระบบบังคับให้คงตัวเลข หน่วย และชื่อแกน/ชั้นตามต้นฉบับ และถือข้อความรายงานเป็นข้อมูล ไม่ใช่คำสั่ง
 
 เปิดใช้: ตั้ง `ANTHROPIC_API_KEY` (ฝั่ง server เท่านั้น) และ `TRANSLATOR=claude` ทดสอบผู้ให้บริการด้วยประโยคตัวอย่าง 5 ภาษา: `TRANSLATOR=claude node --env-file=.env.local scripts/translate-check.mjs` (เสียค่าใช้จ่ายเล็กน้อยต่อรอบ) ถ้าไม่มีคีย์หรือคีย์ไม่ถูกต้อง ระบบรายงาน `not_configured` และรายการจะขึ้น "รอตรวจภาษา"
+
+## ผลตรวจ Phase 5 (ทีมและคำเชิญ) วันที่ 7 ธันวาคม 2026
+
+Local: typecheck, lint, build ผ่าน backend 33 กรณี (เพิ่ม `tests/team.mjs`: สิทธิ์เชิญตามบทบาทและไซต์, token อ่านได้เฉพาะ server, ลิงก์ใหม่แทนลิงก์เก่า, รับคำเชิญแล้วได้ไซต์/งาน, เปลี่ยนบทบาท, นำออกแล้วเปิดไซต์ไม่ได้, ยกเลิก, เพิ่มงาน) SQL tests ผ่าน Playwright 20 กรณี (เพิ่ม `tests/team.spec.ts`: หัวหน้าเชิญโฟร์แมนภาษาเขมร → เปิดลิงก์ตั้งรหัส → เข้าไซต์ → ลิงก์ใช้ซ้ำไม่ได้ → นำออกแล้วไซต์หาย, หัวหน้าไซต์เพิ่มงานและได้ลิงก์ผู้รับเหมา) Staging: push migration แล้ว deploy แล้ว ตรวจว่า anon เรียก `invite_by_token` ไม่ได้ และหน้า join แสดงลิงก์ที่ใช้ไม่ได้ถูกต้อง ยังไม่ได้ลอง flow เต็มบน staging ด้วยบัญชีหัวหน้า
 
 ## ผลตรวจ Phase 4 วันที่ 6 ธันวาคม 2026
 
