@@ -1,6 +1,8 @@
 import { Icon, Mark } from "@/lib/icons";
+import { getT } from "@/lib/lang";
 
-export default function ErrorPage() {
+export default async function ErrorPage() {
+  const t = await getT();
   return (
     <main className="auth">
       <div className="auth-brand">
@@ -8,9 +10,9 @@ export default function ErrorPage() {
         <span className="brand-name">DooNaSite</span>
       </div>
       <section className="card auth-card">
-        <h1 className="section-title">เข้าสู่ระบบไม่สำเร็จ</h1>
-        <p className="notice attention"><Icon name="alert" />คำขอถูกยกเลิกหรือลิงก์หมดอายุ</p>
-        <a className="btn btn-block" href="/auth/login">กลับไปเข้าสู่ระบบ</a>
+        <h1 className="section-title">{t("auth.failedTitle")}</h1>
+        <p className="notice attention"><Icon name="alert" />{t("auth.failedBody")}</p>
+        <a className="btn btn-block" href="/auth/login">{t("auth.back")}</a>
       </section>
     </main>
   );

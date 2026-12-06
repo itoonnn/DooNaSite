@@ -1,7 +1,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Icon, Mark, type IconName } from "@/lib/icons";
-import { t, type MessageKey } from "@/lib/i18n";
+import { type MessageKey } from "@/lib/i18n";
+import { getT } from "@/lib/lang";
 
 const tabs: [string, MessageKey, IconName][] = [
   ["/workspace", "nav.today", "home"],
@@ -12,13 +13,14 @@ const tabs: [string, MessageKey, IconName][] = [
 
 // App frame: brand bar on top, primary tabs at the bottom on phones and in the
 // bar on wide screens. `back` replaces the brand with a back link on sub-pages.
-export function Shell({ active, back, title, children, action }: {
+export async function Shell({ active, back, title, children, action }: {
   active?: string;
   back?: { href: string; label?: string };
   title?: string;
   children: ReactNode;
   action?: ReactNode;
 }) {
+  const t = await getT();
   return (
     <div className="shell">
       <header className="topbar">
@@ -66,7 +68,8 @@ const badge: Record<ReportState, [IconName, string]> = {
   entrySubmitted: ["check", "success"],
 };
 
-export function Status({ state }: { state: ReportState }) {
+export async function Status({ state }: { state: ReportState }) {
+  const t = await getT();
   const [icon, tone] = badge[state];
   return (
     <span className={"status " + tone}>

@@ -4,14 +4,16 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { compress, deleteDraft, draftKey, loadDraft, saveDraft, type LocalDraft, type LocalPhoto } from "@/lib/draft-store";
-import { removeRemotePhoto, syncEntry, type Progress } from "@/lib/entry-sync";
-import { errorKey, t, type MessageKey } from "@/lib/i18n";
+import { removeRemotePhoto, syncEntry, type Progress, type Translation } from "@/lib/entry-sync";
+import { errorKey, isLang, LANG_NAMES, LANG_TAGS, LANGS, translator, type Lang, type MessageKey } from "@/lib/i18n";
+import { numbersIn, sameNumbers } from "@/lib/numbers";
 import { Icon, phaseIcon } from "@/lib/icons";
 import { useDictation } from "./useDictation";
 
 export type ServerEntry = {
   id: string; phase_id: string; description: string; location: string | null; workers: number | null;
   materials: string | null; next_plan: string | null; attachments: { id: string; storage_path: string }[];
+  source_lang?: string; source_text?: string | null;
 };
 type Fields = Pick<LocalDraft, "phaseId" | "description" | "location" | "workers" | "materials" | "nextPlan">;
 type Shown = { id: string; url: string; remote?: string };
@@ -20,16 +22,21 @@ type Step = "capture" | "review" | "sent";
 
 // Foreman flow: photos → speak → review → send. Everything is kept on the
 // device until the server confirms, so a reload or lost signal loses nothing.
-export default function EntryForm({ userId, siteId, siteName, date, dateLabel, phases, initial, entryId, returnNote }: {
+export default function EntryForm({ userId, siteId, siteName, date, dateLabel, phases, initial, entryId, returnNote, lang, reviewLang }: {
   userId: string; siteId: string; siteName: string; date: string; dateLabel: string;
   phases: { id: string; name: string; icon: string }[]; initial: ServerEntry | null; entryId: string; returnNote?: string;
+  lang: Lang; reviewLang: Lang;
 }) {
   const db = useMemo(() => createClient(), []);
+  const t = translator(lang);
+  const [sourceLang, setSourceLang] = useState<Lang>(initial && isLang(initial.source_lang) ? initial.source_lang : lang);
+  const [tr, setTr] = useState<Translation | null>(null);
+  const [translating, setTranslating] = useState(false);
   const key = draftKey(userId, entryId);
   const lastPhaseKey = "doonasite:phase:" + userId + ":" + siteId;
   const [fields, setFields] = useState<Fields>({
     phaseId: initial?.phase_id ?? (phases.length === 1 ? phases[0].id : ""),
-    description: initial?.description ?? "",
+    description: (initial?.source_lang && initial.source_lang !== "th" ? initial.source_text : null) ?? initial?.description ?? "",
     location: initial?.location ?? "",
     workers: initial?.workers?.toString() ?? "",
     materials: initial?.materials ?? "",
@@ -48,7 +55,8 @@ export default function EntryForm({ userId, siteId, siteName, date, dateLabel, p
   const [helpSent, setHelpSent] = useState(false);
   const urls = useRef(new Map<string, string>());
   const dictation = useDictation((text) =>
-    setFields((f) => ({ ...f, description: (f.description.trim() ? f.description.trimEnd() + " " : "") + text })));
+    setFields((f) => ({ ...f, description: (f.description.trim() ? f.description.trimEnd() + " " : "") + text })),
+    LANG_TAGS[sourceLang]);
 
   useEffect(() => {
     const url = new URL(location.href);
@@ -64,6 +72,7 @@ export default function EntryForm({ userId, siteId, siteName, date, dateLabel, p
         setFields({ phaseId: saved.phaseId, description: saved.description, location: saved.location,
           workers: saved.workers, materials: saved.materials, nextPlan: saved.nextPlan });
         setLocal(saved.photos);
+        if (isLang(saved.sourceLang)) setSourceLang(saved.sourceLang);
       }
     }).catch(() => undefined).finally(() => setReady(true));
     const map = urls.current;
@@ -73,10 +82,10 @@ export default function EntryForm({ userId, siteId, siteName, date, dateLabel, p
   useEffect(() => {
     if (!ready || step === "sent") return;
     const timer = setTimeout(() => {
-      saveDraft({ key, entryId, ...fields, photos: local, updatedAt: Date.now() }).catch(() => undefined);
+      saveDraft({ key, entryId, ...fields, sourceLang, photos: local, updatedAt: Date.now() }).catch(() => undefined);
     }, 400);
     return () => clearTimeout(timer);
-  }, [fields, local, ready, key, entryId, step]);
+  }, [fields, local, ready, key, entryId, step, sourceLang]);
 
   const urlOf = (p: LocalPhoto) => {
     let u = urls.current.get(p.id);
@@ -114,12 +123,39 @@ export default function EntryForm({ userId, siteId, siteName, date, dateLabel, p
 
   const set = (k: keyof Fields) => (e: { target: { value: string } }) => setFields((f) => ({ ...f, [k]: e.target.value }));
 
-  function review() {
+  async function translateText(text: string, from: Lang, to: Lang): Promise<string | null> {
+    if (from === to) return text;
+    try {
+      const res = await fetch("/api/translate", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, from, to }),
+      });
+      const body = await res.json();
+      return body.ok ? String(body.text) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  // Thai input goes as is. Other languages: translate to Thai, then translate
+  // that Thai back into the reviewer's language so they can confirm meaning.
+  async function review() {
     if (!shown.length) return setNotice({ tone: "error", key: "entry.error.photo_required" });
     if (!fields.description.trim()) return setNotice({ tone: "error", key: "entry.error.description_required" });
     if (!fields.phaseId) return setPickPhase(true);
     dictation.stop();
     setNotice(null);
+    const source = fields.description.trim();
+    if (sourceLang === "th") {
+      setTr({ description: source, source_lang: "th", source_text: null, translation_status: "not_needed", back_lang: null, back_text: null, back_of: null });
+    } else {
+      setTranslating(true);
+      const thai = await translateText(source, sourceLang, "th");
+      const back = thai ? await translateText(thai, "th", reviewLang) : null;
+      setTranslating(false);
+      setTr(thai && back
+        ? { description: thai, source_lang: sourceLang, source_text: source, translation_status: "translated", back_lang: reviewLang, back_text: back, back_of: thai }
+        : { description: source, source_lang: sourceLang, source_text: source, translation_status: "failed", back_lang: null, back_text: null, back_of: null });
+    }
     setStep("review");
     window.scrollTo({ top: 0 });
   }
@@ -131,6 +167,7 @@ export default function EntryForm({ userId, siteId, siteName, date, dateLabel, p
       await saveDraft(draft);
       await syncEntry(db, draft, { siteId, date }, {
         submit: true,
+        translation: tr ?? undefined,
         onProgress: (p: Progress) => p.total && setNotice({ tone: "attention", key: "entry.state.uploading", vars: { ...p } }),
       });
       localStorage.setItem(lastPhaseKey, fields.phaseId);
@@ -201,7 +238,38 @@ export default function EntryForm({ userId, siteId, siteName, date, dateLabel, p
               </span>
             ))}
           </div>
-          <p className="entry-body">{fields.description}</p>
+          {tr?.translation_status === "translated" ? (
+            <div className="section">
+              <div className="tr-block" lang={sourceLang}>
+                <span className="tr-label">{t("tr.original")} · {LANG_NAMES[sourceLang]}</span>
+                <span className="entry-body">{tr.source_text}</span>
+              </div>
+              <div className="tr-block thai" lang="th">
+                <span className="tr-label">{t("tr.thai")}</span>
+                <span className="entry-body">{tr.description}</span>
+              </div>
+              <div className="tr-block back" lang={reviewLang}>
+                <span className="tr-label">{t("tr.back")} · {LANG_NAMES[reviewLang]}</span>
+                <span className="entry-body">{tr.back_text}</span>
+                <span className="hint">{t("tr.backHint")}</span>
+              </div>
+              {numbersIn(tr.source_text ?? "").length > 0 && (
+                <p className={"notice " + (sameNumbers(tr.source_text ?? "", tr.description) ? "success" : "attention")}>
+                  <Icon name={sameNumbers(tr.source_text ?? "", tr.description) ? "check" : "alert"} />
+                  {sameNumbers(tr.source_text ?? "", tr.description) ? t("tr.numbersOk") : t("tr.numbersMismatch")}
+                  {" · "}{t("tr.numbers")}: {numbersIn(tr.source_text ?? "").join(", ")}
+                </p>
+              )}
+              <p className="hint">{t("tr.machine")}</p>
+            </div>
+          ) : tr?.translation_status === "failed" ? (
+            <>
+              <p className="notice attention"><Icon name="alert" />{t("tr.failed")}</p>
+              <p className="entry-body" lang={sourceLang}>{fields.description}</p>
+            </>
+          ) : (
+            <p className="entry-body">{fields.description}</p>
+          )}
           {(fields.location || fields.workers || fields.materials || fields.nextPlan) && (
             <p className="facts">
               {fields.location && <span><Icon name="pin" size={16} />{fields.location}</span>}
@@ -216,7 +284,7 @@ export default function EntryForm({ userId, siteId, siteName, date, dateLabel, p
         )}
         {status}
         <div className="actions">
-          <button type="button" className="btn btn-secondary" onClick={() => setStep("capture")} disabled={busy}>
+          <button type="button" className="btn btn-secondary" onClick={() => { setTr(null); setStep("capture"); }} disabled={busy}>
             <Icon name="pencil" />{t("entry.edit")}
           </button>
           <button type="button" className="btn btn-lg" onClick={send} disabled={busy}>
@@ -262,6 +330,17 @@ export default function EntryForm({ userId, siteId, siteName, date, dateLabel, p
       </div>
 
       <div className="card">
+        <div className="field">
+          <span className="hint">{t("lang.source")}</span>
+          <div className="chips" role="radiogroup" aria-label={t("lang.source")}>
+            {LANGS.map((l) => (
+              <label key={l} className="chip">
+                <input type="radio" name="source_lang" value={l} checked={sourceLang === l} onChange={() => setSourceLang(l)} />
+                <span lang={l}>{LANG_NAMES[l]}</span>
+              </label>
+            ))}
+          </div>
+        </div>
         <label className="field">
           <span className="label">{t("entry.description")}</span>
           <textarea className="textarea" value={fields.description} onChange={set("description")} maxLength={4000}
@@ -347,8 +426,8 @@ export default function EntryForm({ userId, siteId, siteName, date, dateLabel, p
       </div>
 
       {status}
-      <button type="submit" className="btn btn-lg btn-block" disabled={!ready}>
-        <Icon name="check" />{t("entry.review")}
+      <button type="submit" className="btn btn-lg btn-block" disabled={!ready || translating}>
+        <Icon name="check" />{translating ? t("tr.translating") : t("entry.review")}
       </button>
     </form>
   );

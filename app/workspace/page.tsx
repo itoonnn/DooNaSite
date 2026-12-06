@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { isManager, session, staffSites } from "@/lib/data";
-import { bkkDate, shiftDate, thaiDate } from "@/lib/dates";
-import { t } from "@/lib/i18n";
+import { bkkDate, shiftDate } from "@/lib/dates";
+import { getFmt, getT } from "@/lib/lang";
 import { Icon } from "@/lib/icons";
 import { Empty, Shell, Status, type ReportState } from "../_components/Shell";
 import { PhotoStrip, SiteCover } from "../_components/SiteCover";
 
 export default async function Today({ searchParams }: { searchParams: Promise<{ date?: string }> }) {
+  const t = await getT();
+  const fmt = await getFmt();
   const { date: asked } = await searchParams;
   const { db, user } = await session();
   const { error } = await db.rpc("accept_invites");
@@ -65,16 +67,16 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
     <Shell active="/workspace">
       <div className="page-head">
         <div className="row spread">
-          <p className="eyebrow">{thaiDate(day)}</p>
+          <p className="eyebrow">{fmt.date(day)}</p>
           {managed.length > 0 && (
             <nav className="date-nav" aria-label="เลือกวัน">
-              <Link className="icon-btn" href={`/workspace?date=${prev}`} aria-label={thaiDate(prev, "medium")}><Icon name="back" /></Link>
-              <Link className="icon-btn" href={`/workspace?date=${next}`} aria-label={thaiDate(next, "medium")}
+              <Link className="icon-btn" href={`/workspace?date=${prev}`} aria-label={fmt.date(prev, "medium")}><Icon name="back" /></Link>
+              <Link className="icon-btn" href={`/workspace?date=${next}`} aria-label={fmt.date(next, "medium")}
                 aria-disabled={next > today}><Icon name="chevron" /></Link>
             </nav>
           )}
         </div>
-        <h1 className="page-title">{day === today ? t("today.title") : thaiDate(day, "medium")}</h1>
+        <h1 className="page-title">{day === today ? t("today.title") : fmt.date(day, "medium")}</h1>
         {managed.length > 0 && (
           <div className="summary">
             <span className={"status " + (done === sites.length ? "success" : "neutral")}>

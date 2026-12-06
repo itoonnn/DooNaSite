@@ -1,12 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { notFound, redirect } from "next/navigation";
 import { session } from "@/lib/data";
-import { t } from "@/lib/i18n";
+import { getT } from "@/lib/lang";
 import { Icon } from "@/lib/icons";
 import { Shell } from "../../_components/Shell";
 
 // Org heads (owners) create a site, then set its picture and phases.
 export default async function NewSite() {
+  const t = await getT();
   const { db, user } = await session();
   const { data: heads } = await db.from("org_heads").select("org_id").eq("user_id", user.id);
   const orgs = (heads ?? []).map((h) => h.org_id);

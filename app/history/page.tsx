@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { session, staffSites } from "@/lib/data";
-import { bkkDate, shiftDate, thaiDate, thaiTime } from "@/lib/dates";
-import { t } from "@/lib/i18n";
+import { bkkDate, shiftDate } from "@/lib/dates";
+import { getFmt, getT } from "@/lib/lang";
 import { Icon } from "@/lib/icons";
 import { Empty, Shell, Status, type ReportState } from "../_components/Shell";
 import { SiteCover } from "../_components/SiteCover";
@@ -12,6 +12,8 @@ const isDate = (v?: string) => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v);
 export default async function History({ searchParams }: {
   searchParams: Promise<{ site?: string; phase?: string; from?: string; to?: string }>;
 }) {
+  const t = await getT();
+  const fmt = await getFmt();
   const q = await searchParams;
   const { db } = await session();
   const sites = await staffSites();
@@ -81,10 +83,10 @@ export default async function History({ searchParams }: {
               <SiteCover size="avatar" name={nameOf.get(r.site_id) ?? ""} seed={r.site_id}
                 photoId={photo} icon={r.status === "no_work" ? "pause" : "home"} />
               <span className="section" style={{ gap: 4, flex: 1 }}>
-                <strong>{thaiDate(r.work_date, "medium")}</strong>
+                <strong>{fmt.date(r.work_date, "medium")}</strong>
                 <span className="muted">
                   {[nameOf.get(r.site_id), sent ? t("report.entryCount", { n: sent }) : null,
-                    r.submitted_at ? thaiTime(r.submitted_at) : null].filter(Boolean).join(" · ")}
+                    r.submitted_at ? fmt.time(r.submitted_at) : null].filter(Boolean).join(" · ")}
                 </span>
               </span>
               <span className="row">

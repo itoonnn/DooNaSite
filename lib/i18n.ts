@@ -1,5 +1,11 @@
-// Phase 2 ships Thai only. Phase 4 adds one dictionary per language with the
-// same keys; components never hard-code UI text.
+// Thai is the source dictionary (its keys define MessageKey). English is
+// complete; Khmer, Burmese and Lao cover the field-team screens and fall back
+// to English. Components never hard-code UI text.
+import { en } from "./i18n/en";
+import { km } from "./i18n/km";
+import { lo } from "./i18n/lo";
+import { my } from "./i18n/my";
+
 const th = {
   "app.name": "DooNaSite",
   "app.thai": "ดูหน้าไซต์",
@@ -182,16 +188,76 @@ const th = {
   "role.foreman": "โฟร์แมน",
   "role.contractor": "ผู้รับเหมา",
   "work.attachment": "เปิดไฟล์แนบ",
+  "auth.signIn": "เข้าสู่ระบบ",
+  "auth.email": "อีเมล",
+  "auth.password": "รหัสผ่าน",
+  "auth.google": "เข้าสู่ระบบด้วย Google",
+  "auth.reset": "กู้บัญชี",
+  "auth.or": "หรือ",
+  "auth.checkEmail": "ตรวจสอบอีเมลของคุณ",
+  "auth.error": "ทำรายการไม่สำเร็จ กรุณาลองอีกครั้ง",
+  "auth.invalid": "อีเมลหรือรหัสผ่านไม่ถูกต้อง",
+  "auth.unavailable": "เชื่อมต่อระบบเข้าสู่ระบบไม่ได้ กรุณาลองอีกครั้ง",
+  "auth.googleOff": "Google ยังไม่พร้อมใช้งาน กรุณาให้ผู้ดูแลตั้งค่า",
+  "auth.newPassword": "ตั้งรหัสผ่านใหม่",
+  "auth.newPasswordLabel": "รหัสผ่านใหม่",
+  "auth.newPasswordHint": "อย่างน้อย 12 ตัวอักษร",
+  "auth.save": "บันทึก",
+  "auth.failedTitle": "เข้าสู่ระบบไม่สำเร็จ",
+  "auth.failedBody": "คำขอถูกยกเลิกหรือลิงก์หมดอายุ",
+  "auth.back": "กลับไปเข้าสู่ระบบ",
+  "lang.pick": "ภาษา / Language",
+  "lang.screen": "ภาษาหน้าจอ",
+  "lang.source": "ภาษาที่พูดหรือพิมพ์",
+  "lang.review": "ภาษาที่ใช้ตรวจคำแปล",
+  "lang.saved": "บันทึกภาษาแล้ว",
+  "tr.original": "ข้อความต้นฉบับ",
+  "tr.thai": "ข้อความที่จะส่ง (ภาษาไทย)",
+  "tr.back": "คำแปลจากรายงานภาษาไทย",
+  "tr.backHint": "อ่านเพื่อตรวจว่ารายงานภาษาไทยตรงกับที่ตั้งใจ",
+  "tr.translating": "กำลังแปล…",
+  "tr.failed": "แปลไม่ได้ รายการนี้จะส่งเป็นต้นฉบับและรอหัวหน้าที่เข้าใจภาษาตรวจ",
+  "tr.numbers": "ตัวเลขที่พบ",
+  "tr.numbersMismatch": "ตัวเลขในภาษาไทยไม่ตรงกับต้นฉบับ ตรวจให้ดีก่อนส่ง",
+  "tr.numbersOk": "ตัวเลขตรงกับต้นฉบับ",
+  "tr.retry": "แปลใหม่",
+  "tr.pendingHead": "รอตรวจภาษา",
+  "tr.pendingHeadHint": "แปลไม่ได้ ผู้ตรวจต้องเข้าใจภาษาต้นฉบับ",
+  "tr.showOriginal": "ดูต้นฉบับ",
+  "tr.from": "แปลจาก{lang}",
+  "tr.machine": "แปลด้วยเครื่อง ตรวจกับต้นฉบับเสมอ",
+  "tr.error.translation_stale": "ข้อความเปลี่ยนหลังแปล กรุณาตรวจคำแปลอีกครั้ง",
+  "manage.phaseNames": "ชื่อ Phase ในภาษาอื่น",
 } as const;
 
 export type MessageKey = keyof typeof th;
+
+export const LANGS = ["th", "en", "km", "my", "lo"] as const;
+export type Lang = (typeof LANGS)[number];
+export const isLang = (v: unknown): v is Lang => typeof v === "string" && (LANGS as readonly string[]).includes(v);
+// Each language is named in its own script so people can find theirs.
+export const LANG_NAMES: Record<Lang, string> = { th: "ไทย", en: "English", km: "ខ្មែរ", my: "မြန်မာ", lo: "ລາວ" };
+// BCP-47 tags for speech recognition and number/date formatting.
+export const LANG_TAGS: Record<Lang, string> = { th: "th-TH", en: "en-US", km: "km-KH", my: "my-MM", lo: "lo-LA" };
+
+export type Dict = Partial<Record<MessageKey, string>>;
+const dicts: Record<Lang, Dict> = { th, en, km, my, lo };
+
+// Missing keys fall back to English, then Thai, so a half-translated language
+// still shows readable text rather than a key.
+export function translator(lang: Lang) {
+  const d = dicts[lang];
+  return (key: MessageKey, vars?: Record<string, string | number>) => {
+    let text: string = d[key] ?? en[key] ?? th[key];
+    if (vars) for (const [k, v] of Object.entries(vars)) text = text.replace("{" + k + "}", String(v));
+    return text;
+  };
+}
+export type T = ReturnType<typeof translator>;
 export const hasKey = (k: string | undefined): k is MessageKey => !!k && k in th;
 
-export function t(key: MessageKey, vars?: Record<string, string | number>) {
-  let text: string = th[key];
-  if (vars) for (const [k, v] of Object.entries(vars)) text = text.replace("{" + k + "}", String(v));
-  return text;
-}
+// Thai-only translator for code that has no viewer (logs, defaults).
+export const t = translator("th");
 
 // Maps database error codes raised by RPCs/triggers to a message key.
 export function errorKey(message: string | undefined, scope: "entry" | "report" | "review" | "followup"): MessageKey {

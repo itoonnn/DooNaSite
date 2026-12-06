@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { namesOf, session, staffSite } from "@/lib/data";
-import { thaiDate, thaiTime } from "@/lib/dates";
-import { t, type MessageKey } from "@/lib/i18n";
+import { type MessageKey } from "@/lib/i18n";
+import { getFmt, getT } from "@/lib/lang";
 import { Icon } from "@/lib/icons";
 import { EntryCard, type CardEntry } from "../../../../_components/EntryCard";
 import { Empty, Shell } from "../../../../_components/Shell";
@@ -14,6 +14,8 @@ export default async function RevisionsPage({ params, searchParams }: {
   params: Promise<{ siteId: string; date: string }>;
   searchParams: Promise<{ rev?: string }>;
 }) {
+  const t = await getT();
+  const fmt = await getFmt();
   const [{ siteId, date }, { rev }] = await Promise.all([params, searchParams]);
   const site = await staffSite(siteId);
   if (!site || !/^\d{4}-\d{2}-\d{2}$/.test(date)) notFound();
@@ -39,15 +41,15 @@ export default async function RevisionsPage({ params, searchParams }: {
   }
 
   return (
-    <Shell back={{ href: open ? base + "/history" : base, label: open ? t("revision.title") : thaiDate(date, "medium") }}>
+    <Shell back={{ href: open ? base + "/history" : base, label: open ? t("revision.title") : fmt.date(date, "medium") }}>
       <div className="page-head">
-        <p className="eyebrow">{site.name} · {thaiDate(date, "medium")}</p>
+        <p className="eyebrow">{site.name} · {fmt.date(date, "medium")}</p>
         <h1 className="page-title">
           {open ? t("revision.number", { n: open.revision }) : t("revision.title")}
         </h1>
         {open && (
           <p className="muted">
-            {t(("revision.reason." + open.reason) as MessageKey)} · {names.get(open.actor) ?? ""} · {thaiTime(open.created_at)}
+            {t(("revision.reason." + open.reason) as MessageKey)} · {names.get(open.actor) ?? ""} · {fmt.time(open.created_at)}
           </p>
         )}
       </div>
@@ -60,7 +62,7 @@ export default async function RevisionsPage({ params, searchParams }: {
               <span className="section" style={{ gap: 2 }}>
                 <strong>{t("revision.number", { n: r.revision })} · {t(("revision.reason." + r.reason) as MessageKey)}</strong>
                 <span className="muted">
-                  {[names.get(r.actor), thaiDate(r.created_at.slice(0, 10), "medium"), thaiTime(r.created_at),
+                  {[names.get(r.actor), fmt.date(r.created_at.slice(0, 10), "medium"), fmt.time(r.created_at),
                     t("report.entryCount", { n: (r.snapshot.entries as SnapEntry[]).length })].filter(Boolean).join(" · ")}
                 </span>
               </span>

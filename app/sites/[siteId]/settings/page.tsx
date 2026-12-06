@@ -1,20 +1,24 @@
 import { notFound, redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { isManager, session, staffSite } from "@/lib/data";
-import { t } from "@/lib/i18n";
+import { getLang, getT } from "@/lib/lang";
 import { Icon, phaseIcon } from "@/lib/icons";
-import { PHASE_ICONS, STANDARD_PHASES } from "@/lib/phases";
+import { PHASE_ICONS, STANDARD_NAMES, STANDARD_PHASES } from "@/lib/phases";
+import { LANG_NAMES } from "@/lib/i18n";
+
+const OTHER = ["en", "km", "my", "lo"] as const;
 import { Shell } from "../../../_components/Shell";
 import { SiteCover } from "../../../_components/SiteCover";
 import CoverUpload from "./CoverUpload";
 
 // Owner-only setup for one site: picture, name and site phases (with icons).
 export default async function SiteSettings({ params }: { params: Promise<{ siteId: string }> }) {
+  const t = await getT();
   const { siteId } = await params;
   const site = await staffSite(siteId);
   if (!site || !isManager(site.role)) notFound();
   const { db } = await session();
-  const { data: phases } = await db.from("phases").select("id,name,icon,position,closed_at")
+  const { data: phases } = await db.from("phases").select("id,name,icon,position,closed_at,name_i18n")
     .eq("site_id", siteId).order("position").order("name");
   const list = phases ?? [];
   const path = `/sites/${siteId}/settings`;
@@ -34,7 +38,9 @@ export default async function SiteSettings({ params }: { params: Promise<{ siteI
     const name = String(form.get("name") ?? "").trim();
     const icon = String(form.get("icon") ?? "build");
     const { data } = await db.from("phases").select("position").eq("site_id", siteId).order("position", { ascending: false }).limit(1);
-    if (name) await db.from("phases").insert({ site_id: siteId, name, icon, position: (data?.[0]?.position ?? 0) + 1 });
+    if (name) await db.from("phases").insert({
+      site_id: siteId, name, icon, position: (data?.[0]?.position ?? 0) + 1, name_i18n: STANDARD_NAMES[name] ?? {},
+    });
     revalidatePath(path);
     redirect(path);
   }
@@ -42,7 +48,12 @@ export default async function SiteSettings({ params }: { params: Promise<{ siteI
     "use server";
     const { db } = await session();
     const name = String(form.get("name") ?? "").trim();
-    if (name) await db.from("phases").update({ name, icon: String(form.get("icon")) }).eq("id", String(form.get("id")));
+    const names: Record<string, string> = {};
+    for (const l of OTHER) {
+      const v = String(form.get("name_" + l) ?? "").trim();
+      if (v) names[l] = v.slice(0, 80);
+    }
+    if (name) await db.from("phases").update({ name, icon: String(form.get("icon")), name_i18n: names }).eq("id", String(form.get("id")));
     revalidatePath(path);
     redirect(path);
   }
@@ -77,7 +88,7 @@ export default async function SiteSettings({ params }: { params: Promise<{ siteI
         <span className="label">{t("manage.cover")}</span>
         <SiteCover name={site.name} seed={siteId} coverUrl={site.cover} />
         <p className="hint">{t("manage.coverHint")}</p>
-        <CoverUpload siteId={siteId} />
+        <CoverUpload siteId={siteId} lang={await getLang()} />
       </section>
 
       <section className="card">
@@ -107,6 +118,16 @@ export default async function SiteSettings({ params }: { params: Promise<{ siteI
                   {PHASE_ICONS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
                 </select>
               </label>
+              <details className="orig phase-langs">
+                <summary>{t("manage.phaseNames")}</summary>
+                {OTHER.map((l) => (
+                  <label key={l} className="field">
+                    <span className="hint">{LANG_NAMES[l]}</span>
+                    <input className="input" name={"name_" + l} lang={l} maxLength={80}
+                      defaultValue={(p.name_i18n as Record<string, string> | null)?.[l] ?? STANDARD_NAMES[p.name]?.[l] ?? ""} />
+                  </label>
+                ))}
+              </details>
               <button className="btn btn-secondary">{t("manage.save")}</button>
             </form>
             <div className="row">

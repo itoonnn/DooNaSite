@@ -1,8 +1,16 @@
 import { updateSession } from "@/lib/supabase/proxy";
+import { isLang } from "@/lib/i18n";
 import { type NextRequest } from "next/server";
 
 export async function proxy(request: NextRequest) {
-  return await updateSession(request);
+  // Invitation and shared links may carry ?lang=km so the screen opens in the
+  // recipient's language before they sign in. Set it on the request too, so
+  // this very render already uses it.
+  const lang = request.nextUrl.searchParams.get("lang");
+  if (isLang(lang)) request.cookies.set("lang", lang);
+  const response = await updateSession(request);
+  if (isLang(lang)) response.cookies.set("lang", lang, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
+  return response;
 }
 
 export const config = {

@@ -41,7 +41,9 @@ body {
   margin: 0;
   background: var(--canvas);
   color: var(--navy);
-  font: 400 16px/1.6 var(--font-sans), "IBM Plex Sans Thai", "Noto Sans Thai", system-ui, sans-serif;
+  /* Each script falls through to a face that has its glyphs. */
+  font: 400 16px/1.6 var(--font-sans), "IBM Plex Sans Thai", var(--font-khmer), var(--font-myanmar), var(--font-lao),
+    "Noto Sans Thai", system-ui, sans-serif;
   overflow-wrap: anywhere;
   -webkit-font-smoothing: antialiased;
 }
@@ -1248,6 +1250,12 @@ fieldset.plain > legend {
   align-items: end;
 }
 
+.phase-langs {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 8px;
+}
+
 .phase-row.closed {
   opacity: 0.7;
 }
@@ -1290,6 +1298,66 @@ button.icon-btn:disabled {
   .phase-edit .field + .field {
     grid-column: auto;
   }
+}
+
+/* Burmese and Khmer stack marks above and below the line: give them room. */
+:lang(my),
+:lang(km) {
+  line-height: 1.8;
+}
+
+.lang-pick {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  width: min(100%, 420px);
+}
+
+.lang-chip {
+  min-height: 48px;
+  padding: 0 16px;
+  border: 1px solid var(--field-border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--navy);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.lang-chip.on {
+  background: var(--navy);
+  border-color: var(--navy);
+  color: #fff;
+}
+
+.tr-block {
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--neutral-bg);
+}
+
+.tr-block.thai {
+  background: var(--info-bg);
+}
+
+.tr-block.back {
+  background: var(--success-bg);
+}
+
+.tr-label {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+details.orig summary {
+  color: var(--blue);
+  font-size: 14px;
+  cursor: pointer;
 }
 
 /* ─── Auth screens ──────────────────────────────────────────────────────── */

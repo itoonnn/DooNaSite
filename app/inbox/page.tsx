@@ -2,8 +2,8 @@ import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { isManager, namesOf, session, staffSites } from "@/lib/data";
-import { thaiDate, thaiTime } from "@/lib/dates";
-import { errorKey, hasKey, t, type MessageKey } from "@/lib/i18n";
+import { errorKey, hasKey, type MessageKey } from "@/lib/i18n";
+import { getFmt, getT } from "@/lib/lang";
 import { Icon } from "@/lib/icons";
 import { ReviewBadge } from "../_components/EntryCard";
 import { Empty, Shell } from "../_components/Shell";
@@ -17,6 +17,8 @@ const select = "id,site_id,phase_name,description,submitted_at,author_id,review_
 // What needs attention: entries to review (managers), entries to fix or answer
 // (authors), and open follow-ups with an owner, a date and a status.
 export default async function Inbox({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+  const t = await getT();
+  const fmt = await getFmt();
   const { error } = await searchParams;
   const { db, user } = await session();
   const sites = await staffSites();
@@ -65,7 +67,7 @@ export default async function Inbox({ searchParams }: { searchParams: Promise<{ 
         <strong>{siteName.get(e.site_id)} · {e.phase_name}</strong>
         <span className="muted clip">{e.description}</span>
         <span className="muted">
-          {[names.get(e.author_id), thaiDate(e.daily_reports.work_date, "medium"), e.submitted_at ? thaiTime(e.submitted_at) : null]
+          {[names.get(e.author_id), fmt.date(e.daily_reports.work_date, "medium"), e.submitted_at ? fmt.time(e.submitted_at) : null]
             .filter(Boolean).join(" · ")}
         </span>
       </span>
@@ -109,8 +111,8 @@ export default async function Inbox({ searchParams }: { searchParams: Promise<{ 
               <p className="entry-body">{f.title}</p>
               <p className="facts">
                 <span><Icon name="user" size={16} />{f.assignee ? names.get(f.assignee) : t("followup.unassigned")}</span>
-                {f.due_date && <span><Icon name="clock" size={16} />{thaiDate(f.due_date, "medium")}</span>}
-                <span>{names.get(f.created_by)} · {thaiDate(f.created_at.slice(0, 10), "medium")}</span>
+                {f.due_date && <span><Icon name="clock" size={16} />{fmt.date(f.due_date, "medium")}</span>}
+                <span>{names.get(f.created_by)} · {fmt.date(f.created_at.slice(0, 10), "medium")}</span>
               </p>
               {canEdit && (
                 <form action={updateFollowup} className="followup-form">

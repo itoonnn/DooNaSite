@@ -10,6 +10,7 @@ export type LocalDraft = {
   workers: string;
   materials: string;
   nextPlan: string;
+  sourceLang?: string;
   photos: LocalPhoto[];
   updatedAt: number;
 };

@@ -4,12 +4,13 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { compress } from "@/lib/draft-store";
-import { t } from "@/lib/i18n";
+import { translator, type Lang } from "@/lib/i18n";
 import { Icon } from "@/lib/icons";
 
 // Owner picks a cover photo: downscaled on the device, stored privately, and
 // served to the site's team through /api/covers.
-export default function CoverUpload({ siteId }: { siteId: string }) {
+export default function CoverUpload({ siteId, lang }: { siteId: string; lang: Lang }) {
+  const t = translator(lang);
   const router = useRouter();
   const [state, setState] = useState<"idle" | "busy" | "done" | "error">("idle");
 

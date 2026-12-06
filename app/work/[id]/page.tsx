@@ -1,10 +1,11 @@
 import { notFound } from "next/navigation";
 import { session } from "@/lib/data";
-import { t } from "@/lib/i18n";
+import { getT } from "@/lib/lang";
 import { Icon } from "@/lib/icons";
 import { Shell } from "../../_components/Shell";
 
 export default async function Work({ params }: { params: Promise<{ id: string }> }) {
+  const t = await getT();
   const { id } = await params;
   const { db } = await session();
   const { data } = await db.from("assignments").select("id,title").eq("id", id).maybeSingle();

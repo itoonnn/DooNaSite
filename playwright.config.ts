@@ -13,6 +13,8 @@ export default defineConfig({
     command: "npm run start -- --hostname 127.0.0.1",
     url: "http://127.0.0.1:3000/auth/login",
     reuseExistingServer: false,
+    // End-to-end runs exercise translation with the mock provider only.
+    env: { TRANSLATOR: "mock" },
   },
 });
 

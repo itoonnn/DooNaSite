@@ -1,21 +1,36 @@
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { isLang, LANG_NAMES, LANGS } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/server";
 import { isManager, session, staffSites } from "@/lib/data";
-import { t } from "@/lib/i18n";
+import { getLang, getT } from "@/lib/lang";
 import { Icon } from "@/lib/icons";
 import { Shell } from "../_components/Shell";
 import { SiteCover } from "../_components/SiteCover";
 
 export default async function Account() {
+  const t = await getT();
   const { db, user } = await session();
   const [sites, profile, heads] = await Promise.all([
     staffSites(),
-    db.from("profiles").select("display_name").eq("id", user.id).maybeSingle(),
+    db.from("profiles").select("display_name,review_lang").eq("id", user.id).maybeSingle(),
     db.from("org_heads").select("org_id").eq("user_id", user.id),
   ]);
   const managed = sites.filter((s) => isManager(s.role));
+  const lang = await getLang();
+  async function setLanguage(form: FormData) {
+    "use server";
+    const { db, user } = await session();
+    const ui = form.get("ui_lang"), review = form.get("review_lang");
+    if (isLang(ui)) {
+      (await cookies()).set("lang", ui, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
+      await db.from("profiles").update({ ui_lang: ui, review_lang: isLang(review) ? review : ui }).eq("id", user.id);
+    }
+    revalidatePath("/", "layout");
+    redirect("/account");
+  }
   async function logout() {
     "use server";
     const db = await createClient();
@@ -69,11 +84,21 @@ export default async function Account() {
         </section>
       )}
 
-      <section className="card">
-        <span className="label">{t("account.language")}</span>
-        <p>ไทย</p>
-        <p className="hint">{t("account.languageSoon")}</p>
-      </section>
+      <form action={setLanguage} className="card">
+        <label className="field">
+          <span className="label">{t("lang.screen")}</span>
+          <select className="select" name="ui_lang" defaultValue={lang}>
+            {LANGS.map((l) => <option key={l} value={l} lang={l}>{LANG_NAMES[l]}</option>)}
+          </select>
+        </label>
+        <label className="field">
+          <span className="label">{t("lang.review")}</span>
+          <select className="select" name="review_lang" defaultValue={profile.data?.review_lang ?? lang}>
+            {LANGS.map((l) => <option key={l} value={l} lang={l}>{LANG_NAMES[l]}</option>)}
+          </select>
+        </label>
+        <button className="btn btn-secondary">{t("manage.save")}</button>
+      </form>
       <form action={logout}>
         <button className="btn btn-danger btn-block">{t("account.logout")}</button>
       </form>

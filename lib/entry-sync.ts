@@ -3,6 +3,14 @@ import type { LocalDraft } from "./draft-store";
 
 export type Progress = { done: number; total: number };
 
+// What the office receives. For Thai input this is the text itself; otherwise
+// the Thai translation plus the original and a back-translation of that Thai.
+export type Translation = {
+  description: string; source_lang: string; source_text: string | null;
+  translation_status: "not_needed" | "translated" | "failed";
+  back_lang: string | null; back_text: string | null; back_of: string | null;
+};
+
 const blank = (v: string) => (v.trim() ? v.trim() : null);
 
 // Pushes a local draft to the server. Every step is idempotent (client ids,
@@ -12,7 +20,7 @@ export async function syncEntry(
   db: SupabaseClient,
   draft: LocalDraft,
   where: { siteId: string; date: string },
-  opts: { submit: boolean; onProgress?: (p: Progress) => void },
+  opts: { submit: boolean; onProgress?: (p: Progress) => void; translation?: Translation },
 ) {
   const report = await db.rpc("ensure_report", { p_site: where.siteId, p_date: where.date });
   if (report.error) throw report.error;
@@ -25,7 +33,10 @@ export async function syncEntry(
       report_id: report.data.id,
       site_id: where.siteId,
       phase_id: draft.phaseId,
-      description: draft.description.trim(),
+      ...(opts.translation ?? {
+        description: draft.description.trim(), source_lang: "th", source_text: null,
+        translation_status: "not_needed", back_lang: null, back_text: null, back_of: null,
+      }),
       location: blank(draft.location),
       workers: Number.isFinite(workers) ? workers : null,
       materials: blank(draft.materials),
