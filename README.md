@@ -60,13 +60,16 @@ values(lower('<invite email>'),'<site UUID>','foreman', now()+interval '3 days')
 - อัปเดต schema: `supabase db push --remote` (ตั้ง `SUPABASE_DB_PASSWORD` จากไฟล์ข้างต้น) ใส่ข้อมูลทดลอง (ไม่ลบรายงานที่คนกรอกไว้): `SEED_KEEP_REPORTS=1 FIXTURES_ALLOW_REMOTE=lciyqmpeuknkhymdlriy.supabase.co node --env-file=.env.staging.local scripts/seed.mjs` ชุดทดสอบ backend ลบรายงานทุกฉบับของไซต์ทดลองก่อนและหลังรัน จึงถูกบล็อกบน staging เว้นแต่ตั้ง `FIXTURES_ALLOW_RESET=yes` ซึ่งจะลบรายงานของไซต์ทดลองทั้งหมด
 - Deploy: `vercel deploy --prod` พร้อม `--build-env`/`--env` ของ `NEXT_PUBLIC_SUPABASE_URL` และ `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` จากไฟล์ข้างต้น
 - Storage บน hosted ผ่าน CDN ที่ cache ไฟล์แยกตาม token แอปจึงดึงไฟล์ด้วย URL ใหม่ทุกครั้ง (`lib/storage.ts`) เพื่อให้ถอนสิทธิ์แล้วปิดทันที การเรียก Storage ตรงด้วย URL เดิมและ token เดิมอาจยังได้ไฟล์จาก cache จนกว่า token หมดอายุ
-- ยังต้องตั้ง Site URL และ Redirect URLs ของ Supabase Auth เป็นโดเมน Vercel ก่อนใช้ลิงก์เชิญ กู้บัญชี และ Google
+- ยังต้องตั้งใน Supabase Dashboard → Authentication → URL Configuration: Site URL `https://doonasite.vercel.app` และ Redirect URL `https://doonasite.vercel.app/**` ก่อนใช้ลิงก์เชิญและกู้บัญชี (ห้ามใช้ `supabase config push` แทน เพราะจะเขียนค่า auth อื่นของ local ทับ staging ทั้งชุด) Google บน staging ยังปิดอยู่ ปุ่มจะแจ้งว่ายังไม่เปิด
+- Leaked password protection ของ Auth ใช้ได้เฉพาะแผน Pro ขึ้นไป โปรเจกต์ staging เป็นแผนฟรี คำเตือนนี้จึงคงอยู่จนกว่าจะอัปเกรด
 
 ## ตัวแปลภาษา
 
 **การตัดสินใจ 6 ธ.ค. 2026: ใช้ภาษาไทยอย่างเดียวก่อน** ยังไม่เปิดตัวแปล (`TRANSLATOR` ไม่ได้ตั้ง = `none`) ฟอร์มของโฟร์แมนจึงไม่แสดงตัวเลือกภาษาต้นทางและบันทึกเป็นไทยเสมอ หน้าจอยังเปลี่ยนเป็น 5 ภาษาได้ เมื่อจะเริ่ม pilot หลายภาษา ให้เทียบผู้ให้บริการด้วย `scripts/translate-check.mjs` ชุดเดียวกันก่อนเลือก (ตัวเลือกที่คุยไว้: Claude API และ Google Cloud Translation)
 
-### Google Cloud Translation Basic (เลือกใช้ 6 ธ.ค. 2026)
+### Google Cloud Translation Basic (เลือกใช้ 6 ธ.ค. 2026 เปิดบน staging แล้ว)
+
+ตัวตรวจตัวเลข (`lib/numbers.ts`) ไม่นับเลขยกกำลังของหน่วย (m3 → ลูกบาศก์เมตร) และเลขชั้นที่เขียนเป็นคำ (ชั้น 2 → ชั้นสอง) เมื่อไม่ตรงจะบอกว่าเลขไหนหายไปจากภาษาไทย ผลทดสอบกับ Google จริง: อังกฤษ เขมร ลาว ตัวเลขตรง พม่าแปลผิดความหมาย (ผูกเหล็กเสา → ติดตั้งพื้น) ต้องให้เจ้าของภาษาลองก่อนใช้กับทีม ค่าในไฟล์ env ห้ามครอบด้วยเครื่องหมายคำพูดเมื่อส่งเข้า Vercel
 
 adapter `google` เรียก Cloud Translation API v2 (NMT) ส่งคีย์ใน header `X-goog-api-key` ไม่ใส่ใน URL เปิดใช้: ตั้ง `TRANSLATOR=google` และ `GOOGLE_TRANSLATE_API_KEY` (ฝั่ง server เท่านั้น) แอปจะแสดงตัวเลือกภาษาต้นทางและแปลเฉพาะเมื่อมีคีย์ ถ้าไม่มีคีย์ยังเป็นภาษาไทยอย่างเดียว คีย์ผิด ถูกจำกัด หรือยังไม่เปิด API/billing จะรายงาน `not_configured` ทดสอบ: `TRANSLATOR=google node --env-file=.env.local scripts/translate-check.mjs` ตามหน้าราคาของ Google แบบ Basic ฟรีเดือนละ 500,000 ตัวอักษร เกินจากนั้นประมาณ $20 ต่อล้านตัวอักษร (ควรเช็กหน้าราคาล่าสุด) Basic สั่งให้รักษาตัวเลขหรือศัพท์เฉพาะไม่ได้ หน้าตรวจก่อนส่งจึงเทียบตัวเลขให้เสมอ
 
@@ -86,7 +89,7 @@ adapter `google` เรียก Cloud Translation API v2 (NMT) ส่งคี�
 
 Local: lint, typecheck, build ผ่าน backend 27 กรณี และ Playwright 18 กรณี รวมโฟร์แมนภาษาเขมรที่ส่งงานโดยไม่ต้องอ่านไทยจนหัวหน้าเห็นรายงานไทยและขอข้อมูลกลับเป็นภาษาเขมร กรณีแปลไม่ได้ และการเปิดแต่ละภาษาจากลิงก์ Staging: push migration และ deploy แล้ว ตรวจว่า `?lang=` ทั้ง 5 ภาษาเปิดถูกบนเว็บจริง
 
-ข้อจำกัด: คำแปลภาษาเขมร พม่า ลาว ในหน้าจอเป็นร่างที่ยังไม่ผ่านเจ้าของภาษา ส่วนที่ยังไม่แปลแสดงเป็นอังกฤษ หน้าของหัวหน้าแปลอังกฤษครบ แต่เขมร พม่า ลาว แปลเฉพาะหน้าของทีมหน้างาน การแปลข้อความจริงและการทดสอบด้วยข้อความตัวอย่างทั้ง 5 ภาษายังรอผู้ให้บริการ
+ข้อจำกัด: คำแปลภาษาเขมร พม่า ลาว ในหน้าจอเป็นร่างที่ยังไม่ผ่านเจ้าของภาษา ส่งตรวจด้วยตาราง `docs/i18n-review.csv` (สร้างใหม่ด้วย `node scripts/export-i18n-review.mjs` ให้เจ้าของภาษากรอกช่อง ok? และ correction) ส่วนที่ยังไม่แปลแสดงเป็นอังกฤษ หน้าของหัวหน้าแปลอังกฤษครบ แต่เขมร พม่า ลาว แปลเฉพาะหน้าของทีมหน้างาน การแปลข้อความจริงและการทดสอบด้วยข้อความตัวอย่างทั้ง 5 ภาษายังรอผู้ให้บริการ
 
 ## ผลตรวจ Phase 3 วันที่ 6 ธันวาคม 2026
 

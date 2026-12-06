@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { compress, deleteDraft, draftKey, loadDraft, saveDraft, type LocalDraft, type LocalPhoto } from "@/lib/draft-store";
 import { removeRemotePhoto, syncEntry, type Progress, type Translation } from "@/lib/entry-sync";
 import { errorKey, isLang, LANG_NAMES, LANG_TAGS, LANGS, translator, type Lang, type MessageKey } from "@/lib/i18n";
-import { numbersIn, sameNumbers } from "@/lib/numbers";
+import { missingNumbers, numbersIn, sameNumbers } from "@/lib/numbers";
 import { Icon, phaseIcon } from "@/lib/icons";
 import { useDictation } from "./useDictation";
 
@@ -260,7 +260,9 @@ export default function EntryForm({ userId, siteId, siteName, date, dateLabel, p
                 <p className={"notice " + (sameNumbers(tr.source_text ?? "", tr.description) ? "success" : "attention")}>
                   <Icon name={sameNumbers(tr.source_text ?? "", tr.description) ? "check" : "alert"} />
                   {sameNumbers(tr.source_text ?? "", tr.description) ? t("tr.numbersOk") : t("tr.numbersMismatch")}
-                  {" · "}{t("tr.numbers")}: {numbersIn(tr.source_text ?? "").join(", ")}
+                  {" · "}{missingNumbers(tr.source_text ?? "", tr.description).length > 0
+                    ? <>{t("tr.numbersMissing")}: <strong>{missingNumbers(tr.source_text ?? "", tr.description).join(", ")}</strong></>
+                    : <>{t("tr.numbers")}: {numbersIn(tr.source_text ?? "").join(", ")}</>}
                 </p>
               )}
               <p className="hint">{t("tr.machine")}</p>

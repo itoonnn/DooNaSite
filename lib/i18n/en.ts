@@ -214,6 +214,7 @@ export const en: Dict = {
   "tr.translating": "Translating…",
   "tr.failed": "Couldn't translate. This entry will be sent as the original and wait for a manager who understands the language.",
   "tr.numbers": "Numbers found",
+  "tr.numbersMissing": "Missing from the Thai",
   "tr.numbersMismatch": "Numbers in the Thai text don't match the original. Check before sending.",
   "tr.numbersOk": "Numbers match the original",
   "tr.retry": "Translate again",
