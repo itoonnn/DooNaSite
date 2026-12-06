@@ -62,6 +62,12 @@ values(lower('<invite email>'),'<site UUID>','foreman', now()+interval '3 days')
 - Storage บน hosted ผ่าน CDN ที่ cache ไฟล์แยกตาม token แอปจึงดึงไฟล์ด้วย URL ใหม่ทุกครั้ง (`lib/storage.ts`) เพื่อให้ถอนสิทธิ์แล้วปิดทันที การเรียก Storage ตรงด้วย URL เดิมและ token เดิมอาจยังได้ไฟล์จาก cache จนกว่า token หมดอายุ
 - ยังต้องตั้ง Site URL และ Redirect URLs ของ Supabase Auth เป็นโดเมน Vercel ก่อนใช้ลิงก์เชิญ กู้บัญชี และ Google
 
+## ตัวแปลภาษา (Claude API)
+
+ตูนอนุมัติให้ใช้ Claude API เมื่อ 6 ธ.ค. 2026 adapter `claude` ใน `lib/translate.ts` เรียก Claude Opus 5.5 (effort low) ผ่าน `@anthropic-ai/sdk` 1.17.0 พร้อม server-side fallback เมื่อโมเดลหลักปฏิเสธ คำสั่งระบบบังคับให้คงตัวเลข หน่วย และชื่อแกน/ชั้นตามต้นฉบับ และถือข้อความรายงานเป็นข้อมูล ไม่ใช่คำสั่ง
+
+เปิดใช้: ตั้ง `ANTHROPIC_API_KEY` (ฝั่ง server เท่านั้น) และ `TRANSLATOR=claude` ทดสอบผู้ให้บริการด้วยประโยคตัวอย่าง 5 ภาษา: `TRANSLATOR=claude node --env-file=.env.local scripts/translate-check.mjs` (เสียค่าใช้จ่ายเล็กน้อยต่อรอบ) ถ้าไม่มีคีย์หรือคีย์ไม่ถูกต้อง ระบบรายงาน `not_configured` และรายการจะขึ้น "รอตรวจภาษา"
+
 ## ผลตรวจ Phase 4 วันที่ 6 ธันวาคม 2026
 
 หน้าจอ 5 ภาษา (ไทย ខ្មែរ မြန်မာ ລາວ English) เลือกได้ก่อนล็อกอิน ผ่านลิงก์ `?lang=km` (เช่นในลิงก์เชิญ) และในหน้าบัญชี โดยแยกภาษาหน้าจอกับภาษาที่ใช้ตรวจคำแปล ภาษาเก็บใน cookie ของเครื่องและใน `profiles.ui_lang` ฟอนต์ Noto Sans Khmer / Myanmar / Lao โหลดเมื่อใช้ วันที่และเวลาแสดงตามภาษา
