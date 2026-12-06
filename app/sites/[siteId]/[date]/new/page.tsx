@@ -21,12 +21,18 @@ export default async function NewEntry({ params, searchParams }: {
   if (report.data?.status === "no_work") redirect(`/sites/${siteId}/${date}`);
 
   let initial: ServerEntry | null = null;
+  let returnNote: string | undefined;
   if (entry && /^[0-9a-f-]{36}$/i.test(entry)) {
     const found = await db.from("report_entries")
       .select("id,status,phase_id,description,location,workers,materials,next_plan,author_id,attachments(id,storage_path)")
       .eq("id", entry).maybeSingle();
     if (found.data?.status === "submitted") redirect(`/sites/${siteId}/${date}`);
     if (found.data && found.data.author_id === user.id) initial = found.data;
+    if (initial && found.data?.status === "returned") {
+      const note = await db.from("entry_comments").select("body").eq("entry_id", entry).eq("kind", "returned")
+        .order("created_at", { ascending: false }).limit(1).maybeSingle();
+      returnNote = note.data?.body;
+    }
   }
 
   return (
@@ -35,7 +41,7 @@ export default async function NewEntry({ params, searchParams }: {
         <p className="eyebrow">{site.name} · {thaiDate(date, "medium")}</p>
         <h1 className="page-title">{t("entry.title")}</h1>
       </div>
-      <EntryForm userId={user.id} siteId={siteId} siteName={site.name} dateLabel={thaiDate(date, "medium")} date={date} phases={phases.data ?? []} initial={initial}
+      <EntryForm userId={user.id} siteId={siteId} siteName={site.name} dateLabel={thaiDate(date, "medium")} date={date} phases={phases.data ?? []} initial={initial} returnNote={returnNote}
         entryId={entry && /^[0-9a-f-]{36}$/i.test(entry) ? entry : randomUUID()} />
     </Shell>
   );

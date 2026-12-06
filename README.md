@@ -62,6 +62,16 @@ values(lower('<invite email>'),'<site UUID>','foreman', now()+interval '3 days')
 - Storage บน hosted ผ่าน CDN ที่ cache ไฟล์แยกตาม token แอปจึงดึงไฟล์ด้วย URL ใหม่ทุกครั้ง (`lib/storage.ts`) เพื่อให้ถอนสิทธิ์แล้วปิดทันที การเรียก Storage ตรงด้วย URL เดิมและ token เดิมอาจยังได้ไฟล์จาก cache จนกว่า token หมดอายุ
 - ยังต้องตั้ง Site URL และ Redirect URLs ของ Supabase Auth เป็นโดเมน Vercel ก่อนใช้ลิงก์เชิญ กู้บัญชี และ Google
 
+## ผลตรวจ Phase 3 วันที่ 6 ธันวาคม 2026
+
+Migration `phase_three_review` เพิ่ม: สถานะตรวจของรายการ (รอตรวจ / ตรวจแล้ว / ขอข้อมูลเพิ่ม / ส่งกลับแก้) ผ่าน RPC `review_entry` ที่ให้เฉพาะหัวหน้าไซต์และหัวหน้าทั้งหมด, รายการที่ถูกส่งกลับกลับไปให้ผู้ส่งแก้แล้วส่งใหม่พร้อม revision ฉบับก่อนแก้, คอมเมนต์ในรายการเดิม, เรื่องติดตาม (ผู้รับผิดชอบ วันติดตาม สถานะ) ที่โฟร์แมนสร้างได้จากปุ่ม "ต้องให้ออฟฟิศช่วย", ชื่อที่ทีมเห็น (`profiles`) จำกัดเฉพาะคนที่ทำงานไซต์เดียวกัน และหน้าที่ของเจ้าของ (สร้างไซต์, รูปปกใน bucket ส่วนตัว `site-covers`, เพิ่ม/เปลี่ยนชื่อ/เรียง/ปิด Phase พร้อมไอคอน)
+
+หน้าใหม่: แดชบอร์ดบนหน้า "วันนี้" สำหรับหัวหน้า (ส่งแล้วกี่ไซต์ รอตรวจ เรื่องค้าง เลือกวันได้), `/inbox` (รอตรวจ / ต้องแก้หรือตอบ / เรื่องติดตาม), ประวัติฉบับแก้ไข `/sites/:site/:date/history`, `/sites/:site/settings`, `/sites/new` และค้นย้อนหลังตามไซต์ ช่วงวัน และ Phase
+
+Local: lint, typecheck, build ผ่าน backend 24 กรณี และ Playwright 15 กรณี รวม flow ขอให้ออฟฟิศช่วย → ส่งกลับแก้ → มอบผู้รับผิดชอบ → โฟร์แมนแก้และส่งใหม่ → เปิดฉบับก่อนแก้ → ตรวจแล้ว และหัวหน้าไซต์จัดการ Phase ได้เฉพาะไซต์ตน Staging: push migration แล้ว advisors เตือนเฉพาะ RPC แบบ SECURITY DEFINER ที่ตั้งใจ (ตรวจสิทธิ์ข้างใน) และ leaked password protection ของ Auth ยังไม่ได้รันชุดทดสอบ backend บน staging รอบนี้ เพราะจะลบรายงานที่คนกรอกไว้
+
+ยังค้างก่อน pilot: Site URL / Redirect URLs ของ Supabase Auth (ลิงก์เชิญ กู้บัญชี Google) และสมาชิกกับคำเชิญยังจัดการผ่านผู้ดูแลระบบ
+
 ## ผลตรวจ Phase 2 วันที่ 6 ธันวาคม 2026
 
 Migration `phase_two_reports` และ `entry_submits_report` เพิ่มโครงการ Phase หน้างาน รายงานรายวัน (unique ต่อไซต์ต่อวันตาม Asia/Bangkok) รายการที่ใช้ id จาก client รูปใน bucket `report-files` และ revision การเขียนสถานะผ่าน RPC `ensure_report`, `submit_entry`, `mark_no_work` เท่านั้น `supabase db advisors` ไม่พบปัญหา

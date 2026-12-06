@@ -33,6 +33,17 @@ export const staffSites = cache(async (): Promise<StaffSite[]> => {
   });
 });
 
+export const isManager = (role: Role) => role === "chief" || role === "site_head";
+
+// Display names for people the caller works with (RLS limits the rows).
+export async function namesOf(ids: (string | null | undefined)[]) {
+  const want = [...new Set(ids.filter(Boolean))] as string[];
+  if (!want.length) return new Map<string, string>();
+  const { db } = await session();
+  const { data } = await db.from("profiles").select("id,display_name").in("id", want);
+  return new Map((data ?? []).map((p) => [p.id, p.display_name]));
+}
+
 export async function staffSite(id: string) {
   return (await staffSites()).find((s) => s.id === id) ?? null;
 }

@@ -56,6 +56,7 @@ export async function resetReports(db = admin()) {
     await db.from("attachments").select("storage_path").in("site_id", sites),
   ).map((a) => a.storage_path);
   if (files.length) ok(await db.storage.from("report-files").remove(files));
+  ok(await db.from("followups").delete().in("site_id", sites));
   ok(await db.from("daily_reports").delete().in("site_id", sites));
 }
 export const bkkToday = () =>

@@ -154,7 +154,10 @@ test("site covers and phase icons are constrained to safe values", async () => {
   assert.ok((await svc.from("phases").update({ icon: "rocket" }).eq("id", ids.phC1)).error);
   const db = await signIn("foreman");
   assert.equal(ok(await db.from("sites").select("cover_url").eq("id", ids.A))[0].cover_url, "/sites/site-a.svg");
-  assert.ok((await db.from("sites").update({ cover_url: "/x.svg" }).eq("id", ids.A)).error, "clients cannot change covers");
+  // A foreman is not an owner: the update matches no row and nothing changes.
+  const tried = await db.from("sites").update({ cover_url: "/x.svg" }).eq("id", ids.A).select();
+  assert.ok(tried.error || tried.data.length === 0, "foremen cannot change covers");
+  assert.equal(ok(await db.from("sites").select("cover_url").eq("id", ids.A))[0].cover_url, "/sites/site-a.svg");
   assert.ok((await db.from("phases").update({ icon: "paint" }).eq("id", ids.phA1).select()).error
     || ok(await db.from("phases").update({ icon: "paint" }).eq("id", ids.phA1).select()).length === 0);
   assert.equal(ok(await db.from("phases").select("icon").eq("id", ids.phA1))[0].icon, "foundation");

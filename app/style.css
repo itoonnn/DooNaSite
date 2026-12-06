@@ -140,7 +140,7 @@ a {
   inset: auto 0 0 0;
   z-index: 20;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   height: calc(var(--tabbar) + env(safe-area-inset-bottom));
   padding-bottom: env(safe-area-inset-bottom);
   background: var(--surface);
@@ -1099,6 +1099,197 @@ fieldset.plain > legend {
 .icon-btn[aria-disabled="true"] {
   color: #a8b3c5;
   pointer-events: none;
+}
+
+/* ─── Review, threads and follow-ups ─────────────────────────────────────── */
+.status.error {
+  background: var(--error-bg);
+  color: var(--error);
+}
+
+.thread {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 0 0;
+  list-style: none;
+  border-top: 1px solid var(--border);
+}
+
+.msg {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--neutral-bg);
+}
+
+.msg.approved { background: var(--success-bg); }
+.msg.needs_info { background: var(--attention-bg); }
+.msg.returned { background: var(--error-bg); }
+.msg.resubmitted { background: var(--info-bg); }
+
+.msg-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.msg-meta strong {
+  color: var(--navy);
+}
+
+.msg-body {
+  white-space: pre-wrap;
+}
+
+.review-form,
+.comment-form,
+.followup-form {
+  display: grid;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.review-actions {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.review-actions .btn {
+  padding: 0 8px;
+  font-size: 15px;
+}
+
+.comment-form {
+  grid-template-columns: 1fr auto;
+}
+
+.followup-form {
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  align-items: end;
+}
+
+.phase-badge.flag {
+  background: var(--attention-bg);
+  color: var(--attention);
+}
+
+.count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 28px;
+  height: 24px;
+  padding: 0 8px;
+  margin-left: 4px;
+  border-radius: 999px;
+  background: var(--neutral-bg);
+  color: var(--muted);
+  font-size: 14px;
+  vertical-align: middle;
+}
+
+.row-thumb {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 10px;
+  object-fit: cover;
+  background: var(--neutral-bg);
+}
+
+.clip {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.thumb.gone {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.summary a {
+  text-decoration: none;
+}
+
+.switch {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  cursor: pointer;
+}
+
+.switch input {
+  width: 24px;
+  height: 24px;
+  accent-color: var(--attention);
+}
+
+.card.help.on {
+  border-color: #f0c98f;
+  background: #fffaf1;
+}
+
+.filters {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  align-items: end;
+}
+
+.phase-row.closed {
+  opacity: 0.7;
+}
+
+.phase-edit {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px;
+  align-items: center;
+}
+
+.phase-edit .btn {
+  grid-column: 1 / -1;
+}
+
+.phase-edit .field + .field {
+  grid-column: 2;
+}
+
+button.icon-btn {
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+button.icon-btn:disabled {
+  color: #a8b3c5;
+  cursor: default;
+  background: none;
+}
+
+@media (min-width: 640px) {
+  .phase-edit {
+    grid-template-columns: auto 1fr 160px auto;
+  }
+  .phase-edit .btn {
+    grid-column: auto;
+  }
+  .phase-edit .field + .field {
+    grid-column: auto;
+  }
 }
 
 /* ─── Auth screens ──────────────────────────────────────────────────────── */

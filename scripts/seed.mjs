@@ -14,6 +14,19 @@ for (const role of roles) {
         }),
       ).user.id;
 }
+const names = {
+  foreman: "สมชาย (โฟร์แมน)",
+  sitehead: "วิชัย (หัวหน้าไซต์)",
+  chief: "เจ้าของ (หัวหน้าทั้งหมด)",
+  contractor: "ช่างเอก (ผู้รับเหมา)",
+  waiting: "ผู้รอรับสิทธิ์",
+  mixed: "มานพ (โฟร์แมน/หัวหน้าไซต์)",
+};
+ok(
+  await db.from("profiles").upsert(
+    roles.map((r) => ({ id: users[r], email: email(r), display_name: names[r] })),
+  ),
+);
 ok(
   await db.from("organizations").upsert([
     { id: ids.org, name: "Demo" },

@@ -20,9 +20,9 @@ type Step = "capture" | "review" | "sent";
 
 // Foreman flow: photos → speak → review → send. Everything is kept on the
 // device until the server confirms, so a reload or lost signal loses nothing.
-export default function EntryForm({ userId, siteId, siteName, date, dateLabel, phases, initial, entryId }: {
+export default function EntryForm({ userId, siteId, siteName, date, dateLabel, phases, initial, entryId, returnNote }: {
   userId: string; siteId: string; siteName: string; date: string; dateLabel: string;
-  phases: { id: string; name: string; icon: string }[]; initial: ServerEntry | null; entryId: string;
+  phases: { id: string; name: string; icon: string }[]; initial: ServerEntry | null; entryId: string; returnNote?: string;
 }) {
   const db = useMemo(() => createClient(), []);
   const key = draftKey(userId, entryId);
@@ -42,6 +42,10 @@ export default function EntryForm({ userId, siteId, siteName, date, dateLabel, p
   const [step, setStep] = useState<Step>("capture");
   const [pickPhase, setPickPhase] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
+  const [needHelp, setNeedHelp] = useState(false);
+  const [helpText, setHelpText] = useState("");
+  const [helpId] = useState(() => crypto.randomUUID());
+  const [helpSent, setHelpSent] = useState(false);
   const urls = useRef(new Map<string, string>());
   const dictation = useDictation((text) =>
     setFields((f) => ({ ...f, description: (f.description.trim() ? f.description.trimEnd() + " " : "") + text })));
@@ -130,6 +134,13 @@ export default function EntryForm({ userId, siteId, siteName, date, dateLabel, p
         onProgress: (p: Progress) => p.total && setNotice({ tone: "attention", key: "entry.state.uploading", vars: { ...p } }),
       });
       localStorage.setItem(lastPhaseKey, fields.phaseId);
+      if (needHelp && helpText.trim()) {
+        const help = await db.from("followups").upsert(
+          { id: helpId, site_id: siteId, entry_id: entryId, title: helpText.trim() },
+          { onConflict: "id", ignoreDuplicates: true },
+        );
+        setHelpSent(!help.error);
+      }
       await deleteDraft(key).catch(() => undefined);
       setNotice(null);
       setStep("sent");
@@ -160,6 +171,7 @@ export default function EntryForm({ userId, siteId, siteName, date, dateLabel, p
           <span className="done-icon"><Icon name="check" size={36} /></span>
           <h2 className="page-title">{t("entry.sentTitle")}</h2>
           <p className="muted">{t("entry.sentHint")}</p>
+          {helpSent && <p className="status attention"><Icon name="flag" size={16} />{t("entry.sentHelp")}</p>}
         </div>
         <a className="btn btn-lg btn-block" href={`${report}/new`}>
           <Icon name="camera" size={22} />{t("entry.another")}
@@ -199,6 +211,9 @@ export default function EntryForm({ userId, siteId, siteName, date, dateLabel, p
             </p>
           )}
         </article>
+        {needHelp && helpText.trim() && (
+          <p className="notice attention"><Icon name="flag" />{t("entry.needHelp")}: {helpText}</p>
+        )}
         {status}
         <div className="actions">
           <button type="button" className="btn btn-secondary" onClick={() => setStep("capture")} disabled={busy}>
@@ -214,6 +229,9 @@ export default function EntryForm({ userId, siteId, siteName, date, dateLabel, p
 
   return (
     <form className="section" onSubmit={(e) => { e.preventDefault(); review(); }}>
+      {returnNote && (
+        <p className="notice error"><Icon name="back" />{t("entry.returnedNote")}: {returnNote}</p>
+      )}
       <div className="card">
         {shown.length === 0 ? (
           <label className="capture">
@@ -311,6 +329,21 @@ export default function EntryForm({ userId, siteId, siteName, date, dateLabel, p
             </label>
           </div>
         </details>
+      </div>
+
+      <div className={"card help" + (needHelp ? " on" : "")}>
+        <label className="switch">
+          <input type="checkbox" checked={needHelp} onChange={(e) => setNeedHelp(e.target.checked)} />
+          <span className="phase-badge sm flag"><Icon name="flag" size={18} /></span>
+          <span className="label">{t("entry.needHelp")}</span>
+        </label>
+        {needHelp && (
+          <label className="field">
+            <span className="hint">{t("entry.needHelpHint")}</span>
+            <textarea className="textarea" rows={2} maxLength={500} value={helpText} onChange={(e) => setHelpText(e.target.value)}
+              placeholder={t("entry.needHelpPlaceholder")} aria-label={t("entry.needHelp")} />
+          </label>
+        )}
       </div>
 
       {status}

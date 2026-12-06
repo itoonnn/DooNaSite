@@ -5,6 +5,7 @@ import { t, type MessageKey } from "@/lib/i18n";
 
 const tabs: [string, MessageKey, IconName][] = [
   ["/workspace", "nav.today", "home"],
+  ["/inbox", "nav.inbox", "inbox"],
   ["/history", "nav.history", "history"],
   ["/account", "nav.account", "user"],
 ];
