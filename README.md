@@ -62,7 +62,11 @@ values(lower('<invite email>'),'<site UUID>','foreman', now()+interval '3 days')
 - Storage บน hosted ผ่าน CDN ที่ cache ไฟล์แยกตาม token แอปจึงดึงไฟล์ด้วย URL ใหม่ทุกครั้ง (`lib/storage.ts`) เพื่อให้ถอนสิทธิ์แล้วปิดทันที การเรียก Storage ตรงด้วย URL เดิมและ token เดิมอาจยังได้ไฟล์จาก cache จนกว่า token หมดอายุ
 - ยังต้องตั้ง Site URL และ Redirect URLs ของ Supabase Auth เป็นโดเมน Vercel ก่อนใช้ลิงก์เชิญ กู้บัญชี และ Google
 
-## ตัวแปลภาษา (Claude API)
+## ตัวแปลภาษา
+
+**การตัดสินใจ 6 ธ.ค. 2026: ใช้ภาษาไทยอย่างเดียวก่อน** ยังไม่เปิดตัวแปล (`TRANSLATOR` ไม่ได้ตั้ง = `none`) ฟอร์มของโฟร์แมนจึงไม่แสดงตัวเลือกภาษาต้นทางและบันทึกเป็นไทยเสมอ หน้าจอยังเปลี่ยนเป็น 5 ภาษาได้ เมื่อจะเริ่ม pilot หลายภาษา ให้เทียบผู้ให้บริการด้วย `scripts/translate-check.mjs` ชุดเดียวกันก่อนเลือก (ตัวเลือกที่คุยไว้: Claude API และ Google Cloud Translation)
+
+### Claude API (เตรียมไว้แล้ว ยังไม่เปิด)
 
 ตูนอนุมัติให้ใช้ Claude API เมื่อ 6 ธ.ค. 2026 adapter `claude` ใน `lib/translate.ts` เรียก Claude Opus 5.5 (effort low) ผ่าน `@anthropic-ai/sdk` 1.17.0 พร้อม server-side fallback เมื่อโมเดลหลักปฏิเสธ คำสั่งระบบบังคับให้คงตัวเลข หน่วย และชื่อแกน/ชั้นตามต้นฉบับ และถือข้อความรายงานเป็นข้อมูล ไม่ใช่คำสั่ง
 

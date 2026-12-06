@@ -79,6 +79,10 @@ export function getTranslator(): Translator {
   return none;
 }
 
+// False while no provider is switched on: the app then runs Thai-only
+// (entries are written in Thai, no translation is attempted).
+export const translationEnabled = () => getTranslator().name !== "none";
+
 export async function translate(text: string, from: Lang, to: Lang): Promise<Translation> {
   const clean = text.trim();
   if (!clean) return { ok: false, reason: "failed" };

@@ -5,6 +5,7 @@ import { isWorkDate } from "@/lib/dates";
 import { isLang } from "@/lib/i18n";
 import { getFmt, getLang, getT } from "@/lib/lang";
 import { phaseLabel } from "@/lib/phases";
+import { translationEnabled } from "@/lib/translate";
 import { Shell } from "../../../../_components/Shell";
 import EntryForm, { type ServerEntry } from "./EntryForm";
 
@@ -52,6 +53,7 @@ export default async function NewEntry({ params, searchParams }: {
       <EntryForm userId={user.id} siteId={siteId} siteName={site.name} dateLabel={fmt.date(date, "medium")} date={date}
         phases={(phases.data ?? []).map((p) => ({ id: p.id, icon: p.icon, name: phaseLabel(p, lang) }))}
         initial={initial} returnNote={returnNote} lang={lang} reviewLang={reviewLang}
+        multilingual={translationEnabled()}
         entryId={entry && /^[0-9a-f-]{36}$/i.test(entry) ? entry : randomUUID()} />
     </Shell>
   );

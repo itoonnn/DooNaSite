@@ -22,14 +22,17 @@ type Step = "capture" | "review" | "sent";
 
 // Foreman flow: photos → speak → review → send. Everything is kept on the
 // device until the server confirms, so a reload or lost signal loses nothing.
-export default function EntryForm({ userId, siteId, siteName, date, dateLabel, phases, initial, entryId, returnNote, lang, reviewLang }: {
+export default function EntryForm({ userId, siteId, siteName, date, dateLabel, phases, initial, entryId, returnNote, lang, reviewLang, multilingual }: {
   userId: string; siteId: string; siteName: string; date: string; dateLabel: string;
   phases: { id: string; name: string; icon: string }[]; initial: ServerEntry | null; entryId: string; returnNote?: string;
   lang: Lang; reviewLang: Lang;
+  /** Off until a translation provider is enabled: entries are then always Thai. */
+  multilingual: boolean;
 }) {
   const db = useMemo(() => createClient(), []);
   const t = translator(lang);
-  const [sourceLang, setSourceLang] = useState<Lang>(initial && isLang(initial.source_lang) ? initial.source_lang : lang);
+  const [sourceLang, setSourceLang] = useState<Lang>(
+    !multilingual ? "th" : initial && isLang(initial.source_lang) ? initial.source_lang : lang);
   const [tr, setTr] = useState<Translation | null>(null);
   const [translating, setTranslating] = useState(false);
   const key = draftKey(userId, entryId);
@@ -72,7 +75,7 @@ export default function EntryForm({ userId, siteId, siteName, date, dateLabel, p
         setFields({ phaseId: saved.phaseId, description: saved.description, location: saved.location,
           workers: saved.workers, materials: saved.materials, nextPlan: saved.nextPlan });
         setLocal(saved.photos);
-        if (isLang(saved.sourceLang)) setSourceLang(saved.sourceLang);
+        if (multilingual && isLang(saved.sourceLang)) setSourceLang(saved.sourceLang);
       }
     }).catch(() => undefined).finally(() => setReady(true));
     const map = urls.current;
@@ -330,7 +333,7 @@ export default function EntryForm({ userId, siteId, siteName, date, dateLabel, p
       </div>
 
       <div className="card">
-        <div className="field">
+        {multilingual && <div className="field">
           <span className="hint">{t("lang.source")}</span>
           <div className="chips" role="radiogroup" aria-label={t("lang.source")}>
             {LANGS.map((l) => (
@@ -340,7 +343,7 @@ export default function EntryForm({ userId, siteId, siteName, date, dateLabel, p
               </label>
             ))}
           </div>
-        </div>
+        </div>}
         <label className="field">
           <span className="label">{t("entry.description")}</span>
           <textarea className="textarea" value={fields.description} onChange={set("description")} maxLength={4000}
