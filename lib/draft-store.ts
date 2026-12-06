@@ -1,6 +1,16 @@
 // Browser-only draft storage. Each draft is keyed by user + entry id so
 // accounts on the same device never see each other's work.
+import type { Translation } from "./entry-sync";
+
 export type LocalPhoto = { id: string; blob: Blob; type: string };
+/**
+ * Where a local entry stands:
+ *   editing   – being written (default)
+ *   queued    – confirmed by the author; sent automatically when online
+ *   translate – confirmed offline in another language; once online it must be
+ *               translated and the author confirms the Thai before sending
+ */
+export type DraftStage = "editing" | "queued" | "translate";
 export type LocalDraft = {
   key: string;
   entryId: string;
@@ -13,6 +23,13 @@ export type LocalDraft = {
   sourceLang?: string;
   photos: LocalPhoto[];
   updatedAt: number;
+  stage?: DraftStage;
+  siteId?: string;
+  siteName?: string;
+  date?: string;
+  translation?: Translation;
+  help?: { id: string; title: string };
+  lastError?: string;
 };
 
 const DB = "doonasite", STORE = "drafts";
@@ -40,6 +57,12 @@ export const draftKey = (userId: string, entryId: string) => userId + ":" + entr
 export const loadDraft = (key: string) => run<LocalDraft | undefined>("readonly", (s) => s.get(key));
 export const saveDraft = (draft: LocalDraft) => run("readwrite", (s) => s.put({ ...draft, updatedAt: Date.now() }));
 export const deleteDraft = (key: string) => run("readwrite", (s) => s.delete(key));
+/** This account's local entries only: other accounts on the device never see them. */
+export async function listDrafts(userId: string) {
+  const all = await run<LocalDraft[]>("readonly", (s) => s.getAll());
+  return all.filter((d) => d.key.startsWith(userId + ":"));
+}
+export const isQuotaError = (e: unknown) => (e as { name?: string })?.name === "QuotaExceededError";
 
 // Downscale large phone photos before upload; keeps the original if the browser
 // cannot decode it (for example HEIC outside Safari).

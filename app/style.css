@@ -1447,3 +1447,18 @@ details.orig summary {
 .team-task.closed { opacity: 0.6; }
 .link-notice { text-decoration: none; color: inherit; }
 .link-notice .chev { margin-left: auto; }
+/* Offline status */
+.net-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 12px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.net-pill.attention { background: var(--attention-bg); color: var(--attention); }
+.net-pill.offline { background: var(--neutral-bg); color: var(--navy); }
+.done-icon.pending { background: var(--attention-bg); color: var(--attention); }

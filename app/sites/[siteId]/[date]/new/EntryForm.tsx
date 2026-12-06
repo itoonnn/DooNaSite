@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
-import { compress, deleteDraft, draftKey, loadDraft, saveDraft, type LocalDraft, type LocalPhoto } from "@/lib/draft-store";
+import { compress, deleteDraft, draftKey, isQuotaError, loadDraft, saveDraft, type DraftStage, type LocalDraft, type LocalPhoto } from "@/lib/draft-store";
+import { isNetworkError } from "@/lib/outbox";
 import { removeRemotePhoto, syncEntry, type Progress, type Translation } from "@/lib/entry-sync";
 import { errorKey, isLang, LANG_NAMES, LANG_TAGS, LANGS, translator, type Lang, type MessageKey } from "@/lib/i18n";
 import { missingNumbers, numbersIn, sameNumbers } from "@/lib/numbers";
@@ -18,11 +19,11 @@ export type ServerEntry = {
 type Fields = Pick<LocalDraft, "phaseId" | "description" | "location" | "workers" | "materials" | "nextPlan">;
 type Shown = { id: string; url: string; remote?: string };
 type Notice = { tone: "info" | "success" | "error" | "attention"; key: MessageKey; vars?: Record<string, number> };
-type Step = "capture" | "review" | "sent";
+type Step = "capture" | "review" | "sent" | "queued" | "waitTranslate";
 
 // Foreman flow: photos → speak → review → send. Everything is kept on the
 // device until the server confirms, so a reload or lost signal loses nothing.
-export default function EntryForm({ userId, siteId, siteName, date, dateLabel, phases, initial, entryId, returnNote, lang, reviewLang, multilingual }: {
+export default function EntryForm({ userId, siteId, siteName, date, dateLabel, phases, initial, entryId: entryIdProp, returnNote, lang, reviewLang, multilingual }: {
   userId: string; siteId: string; siteName: string; date: string; dateLabel: string;
   phases: { id: string; name: string; icon: string }[]; initial: ServerEntry | null; entryId: string; returnNote?: string;
   lang: Lang; reviewLang: Lang;
@@ -30,6 +31,13 @@ export default function EntryForm({ userId, siteId, siteName, date, dateLabel, p
   multilingual: boolean;
 }) {
   const db = useMemo(() => createClient(), []);
+  // Offline, the service worker may serve a cached copy of this page made for
+  // another entry; the entry in the address bar wins. (Not rendered: no
+  // hydration difference.)
+  const [entryId] = useState(() => {
+    const asked = typeof window === "undefined" ? null : new URL(location.href).searchParams.get("entry");
+    return asked && /^[0-9a-f-]{36}$/i.test(asked) ? asked : entryIdProp;
+  });
   const t = translator(lang);
   const [sourceLang, setSourceLang] = useState<Lang>(
     !multilingual ? "th" : initial && isLang(initial.source_lang) ? initial.source_lang : lang);
@@ -56,6 +64,8 @@ export default function EntryForm({ userId, siteId, siteName, date, dateLabel, p
   const [helpText, setHelpText] = useState("");
   const [helpId] = useState(() => crypto.randomUUID());
   const [helpSent, setHelpSent] = useState(false);
+  // A queued draft stays queued until its content is changed again.
+  const loaded = useRef<{ stage: DraftStage; snapshot: string }>({ stage: "editing", snapshot: "" });
   const urls = useRef(new Map<string, string>());
   const dictation = useDictation((text) =>
     setFields((f) => ({ ...f, description: (f.description.trim() ? f.description.trimEnd() + " " : "") + text })),
@@ -76,6 +86,9 @@ export default function EntryForm({ userId, siteId, siteName, date, dateLabel, p
           workers: saved.workers, materials: saved.materials, nextPlan: saved.nextPlan });
         setLocal(saved.photos);
         if (multilingual && isLang(saved.sourceLang)) setSourceLang(saved.sourceLang);
+        const restored = { phaseId: saved.phaseId, description: saved.description, location: saved.location,
+          workers: saved.workers, materials: saved.materials, nextPlan: saved.nextPlan };
+        loaded.current = { stage: saved.stage ?? "editing", snapshot: JSON.stringify([restored, saved.photos.map((x) => x.id)]) };
       }
     }).catch(() => undefined).finally(() => setReady(true));
     const map = urls.current;
@@ -83,12 +96,16 @@ export default function EntryForm({ userId, siteId, siteName, date, dateLabel, p
   }, [entryId, key, lastPhaseKey, initial, phases]);
 
   useEffect(() => {
-    if (!ready || step === "sent") return;
+    // Only while writing: a queued entry must not be turned back into a draft.
+    if (!ready || (step !== "capture" && step !== "review")) return;
     const timer = setTimeout(() => {
-      saveDraft({ key, entryId, ...fields, sourceLang, photos: local, updatedAt: Date.now() }).catch(() => undefined);
+      const same = JSON.stringify([fields, local.map((x) => x.id)]) === loaded.current.snapshot;
+      saveDraft({ key, entryId, ...fields, sourceLang, photos: local, updatedAt: Date.now(),
+        siteId, siteName, date, stage: same ? loaded.current.stage : "editing" })
+        .catch((e) => isQuotaError(e) && setNotice({ tone: "error", key: "entry.error.storage" }));
     }, 400);
     return () => clearTimeout(timer);
-  }, [fields, local, ready, key, entryId, step, sourceLang]);
+  }, [fields, local, ready, key, entryId, step, sourceLang, siteId, siteName, date]);
 
   const urlOf = (p: LocalPhoto) => {
     let u = urls.current.get(p.id);
@@ -150,6 +167,9 @@ export default function EntryForm({ userId, siteId, siteName, date, dateLabel, p
     const source = fields.description.trim();
     if (sourceLang === "th") {
       setTr({ description: source, source_lang: "th", source_text: null, translation_status: "not_needed", back_lang: null, back_text: null, back_of: null });
+    } else if (!navigator.onLine) {
+      await keepLocally("translate");
+      return setStep("waitTranslate");
     } else {
       setTranslating(true);
       const thai = await translateText(source, sourceLang, "th");
@@ -163,9 +183,30 @@ export default function EntryForm({ userId, siteId, siteName, date, dateLabel, p
     window.scrollTo({ top: 0 });
   }
 
+  // Confirmed but not sent: keep everything on the device for the outbox.
+  async function keepLocally(stage: DraftStage) {
+    const draft: LocalDraft = {
+      key, entryId, ...fields, sourceLang, photos: local, updatedAt: Date.now(), siteId, siteName, date, stage,
+      translation: stage === "queued" ? tr ?? undefined : undefined,
+      help: needHelp && helpText.trim() ? { id: helpId, title: helpText.trim() } : undefined,
+    };
+    try {
+      await saveDraft(draft);
+    } catch (e) {
+      setNotice({ tone: "error", key: isQuotaError(e) ? "entry.error.storage" : "entry.error.generic" });
+      throw e;
+    }
+    loaded.current = { stage, snapshot: JSON.stringify([fields, local.map((x) => x.id)]) };
+    window.dispatchEvent(new Event("doonasite:outbox"));
+  }
+
   async function send() {
     setBusy(true);
-    const draft: LocalDraft = { key, entryId, ...fields, photos: local, updatedAt: Date.now() };
+    const draft: LocalDraft = { key, entryId, ...fields, photos: local, updatedAt: Date.now(), siteId, siteName, date };
+    if (!navigator.onLine) {
+      try { await keepLocally("queued"); setStep("queued"); } catch { /* notice shown */ }
+      return setBusy(false);
+    }
     try {
       await saveDraft(draft);
       await syncEntry(db, draft, { siteId, date }, {
@@ -186,10 +227,11 @@ export default function EntryForm({ userId, siteId, siteName, date, dateLabel, p
       setStep("sent");
       window.scrollTo({ top: 0 });
     } catch (error) {
-      const offline = !navigator.onLine || error instanceof TypeError || /fetch/i.test(String((error as Error)?.message));
-      setNotice(offline
-        ? { tone: "attention", key: "entry.state.offline" }
-        : { tone: "error", key: errorKey((error as { message?: string })?.message, "entry") });
+      if (isNetworkError(error)) {
+        try { await keepLocally("queued"); setStep("queued"); window.scrollTo({ top: 0 }); } catch { /* notice shown */ }
+      } else {
+        setNotice({ tone: "error", key: errorKey((error as { message?: string })?.message, "entry") });
+      }
     } finally {
       setBusy(false);
     }
@@ -203,6 +245,22 @@ export default function EntryForm({ userId, siteId, siteName, date, dateLabel, p
     </p>
   );
   const report = `/sites/${siteId}/${date}`;
+
+  if (step === "queued" || step === "waitTranslate") {
+    return (
+      <div className="section">
+        <div className="done">
+          <span className="done-icon pending"><Icon name="upload" size={36} /></span>
+          <h2 className="page-title">{t(step === "queued" ? "entry.queuedTitle" : "entry.waitTranslateTitle")}</h2>
+          <p className="muted">{t(step === "queued" ? "entry.queuedHint" : "entry.waitTranslateHint")}</p>
+        </div>
+        <Link className="btn btn-secondary btn-block" href="/outbox"><Icon name="upload" />{t("outbox.title")}</Link>
+        <a className="btn btn-lg btn-block" href={`${report}/new`}>
+          <Icon name="camera" size={22} />{t("entry.another")}
+        </a>
+      </div>
+    );
+  }
 
   if (step === "sent") {
     return (

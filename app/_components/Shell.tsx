@@ -2,7 +2,8 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Icon, Mark, type IconName } from "@/lib/icons";
 import { type MessageKey } from "@/lib/i18n";
-import { getT } from "@/lib/lang";
+import { getLang, getT } from "@/lib/lang";
+import { OfflineSync } from "./OfflineSync";
 
 const tabs: [string, MessageKey, IconName][] = [
   ["/workspace", "nav.today", "home"],
@@ -48,6 +49,7 @@ export async function Shell({ active, back, title, children, action }: {
         </div>
       </header>
       <main className="page">
+        <OfflineSync lang={await getLang()} />
         {title && <h1 className="page-title">{title}</h1>}
         {children}
       </main>
