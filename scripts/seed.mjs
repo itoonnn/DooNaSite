@@ -1,0 +1,75 @@
+import { admin, ok, email, ids, roles, password } from "./fixtures.mjs";
+const db = admin(),
+  users = {};
+const existing = ok(await db.auth.admin.listUsers({ perPage: 1000 })).users;
+for (const role of roles) {
+  const old = existing.find((u) => u.email === email(role));
+  users[role] = old
+    ? ok(await db.auth.admin.updateUserById(old.id, { password })).user.id
+    : ok(
+        await db.auth.admin.createUser({
+          email: email(role),
+          password,
+          email_confirm: true,
+        }),
+      ).user.id;
+}
+ok(
+  await db.from("organizations").upsert([
+    { id: ids.org, name: "Demo" },
+    { id: ids.foreign, name: "Separate organization" },
+  ]),
+);
+ok(
+  await db
+    .from("sites")
+    .upsert(
+      ["A", "B", "C"].map((name) => ({
+        id: ids[name],
+        name: "Site " + name,
+        org_id: name === "C" ? ids.foreign : ids.org,
+      })),
+    ),
+);
+ok(
+  await db.from("org_heads").upsert({ user_id: users.chief, org_id: ids.org }),
+);
+ok(
+  await db.from("site_members").upsert(
+    [
+      ["foreman", "A", "foreman"],
+      ["sitehead", "B", "site_head"],
+      ["mixed", "A", "foreman"],
+      ["mixed", "B", "site_head"],
+    ].map(([u, s, role]) => ({ user_id: users[u], site_id: ids[s], role })),
+  ),
+);
+for (const [task, site] of [
+  ["a1", "A"],
+  ["a2", "A"],
+  ["b1", "B"],
+  ["c1", "C"],
+]) {
+  ok(
+    await db
+      .from("assignments")
+      .upsert({
+        id: ids[task],
+        title: task,
+        site_id: ids[site],
+        contractor_id: task === "a1" ? users.contractor : null,
+      }),
+  );
+  ok(
+    await db.storage
+      .from("work-files")
+      .upload(
+        ids[task] + "/brief.txt",
+        new Blob(["Private " + task], { type: "text/plain" }),
+        { upsert: true, cacheControl: "0" },
+      ),
+  );
+}
+console.log(
+  "Seeded six accounts, three sites in two organizations and four private files",
+);

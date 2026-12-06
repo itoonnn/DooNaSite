@@ -1,0 +1,62 @@
+# DooNaSite · Phase 1
+
+Next.js App Router ใช้ browser/server clients และ proxy สำหรับ cookie session จาก official [with-supabase starter](https://github.com/vercel/next.js/tree/canary/examples/with-supabase) หน้าใช้งานและกฎสิทธิ์อยู่ในโปรเจกต์นี้
+
+## เริ่มรันในเครื่อง
+
+ใช้ Node 24 และ npm รัน `npm ci` จาก root เริ่ม Supabase CLI 3.5 ด้วย `npx supabase start` บนเครื่องที่มี Docker หรือใช้ Linux native runtime ผ่าน WSL จากโฟลเดอร์เดียวกันด้วย `supabase start --runtime native` หากใช้ root ใน WSL ตั้ง SUPABASE_NATIVE_POSTGRES_USER เป็นบัญชี Linux ที่ไม่มีสิทธิ์ root สำหรับ PostgreSQL ใช้ `supabase migration up --local` เมื่อ stack เคยเริ่มก่อนเพิ่ม migration
+
+คัดลอก .env.example เป็น .env.local ตั้ง NEXT_PUBLIC_SUPABASE_URL และ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY จาก local status ตั้ง SUPABASE_SECRET_KEY และ TEST_PASSWORD (อย่างน้อย 12 ตัวอักษร) สำหรับสคริปต์ทดสอบเท่านั้น รัน `node --env-file=.env.local scripts/seed.mjs` สคริปต์นี้รับเฉพาะ localhost และตั้งข้อมูลทดลองซ้ำได้ จากนั้น `npm run dev -- --hostname 127.0.0.1` เปิด http://127.0.0.1:3000
+
+บัญชีทดสอบใช้ phase1-ROLE@example.test กับ TEST_PASSWORD เดียวกัน
+
+| ROLE | เห็นงาน | แก้ชื่องาน |
+|---|---|---|
+| chief | a1, a2, b1 | ทุกงานในองค์กร Demo |
+| foreman | a1, a2 | ไม่มี |
+| sitehead | b1 | b1 |
+| contractor | a1 | ไม่มี |
+| mixed | a1, a2, b1 | b1 |
+| waiting | หน้ารอรับสิทธิ์ | ไม่มี |
+
+c1 อยู่คนละองค์กร ทุกบัญชีข้างต้นต้องเปิดไม่ได้ เส้นทาง /work/<assignment UUID> และ /api/files/<assignment UUID> อ่านด้วย session ผู้ใช้ ค่า Cache-Control ของการส่งไฟล์ผ่านแอปเป็น private, no-store
+
+## ตั้งหัวหน้าคนแรกและเชิญผู้ใช้
+
+ผู้ดูแลระบบสร้างองค์กรและส่ง invitation ผ่าน Supabase Auth Admin หรือ Dashboard ให้ผู้รับยืนยันอีเมลก่อน จาก trusted SQL console ให้แทนค่า UUID และอีเมลจริง แล้วตรวจว่าเพิ่มหัวหน้าได้หนึ่งแถว
+
+```sql
+insert into public.org_heads(org_id,user_id)
+select '<organization UUID>'::uuid,id from auth.users
+where email_confirmed_at is not null and lower(email)=lower('<verified head email>')
+returning org_id,user_id;
+```
+
+สำหรับคำเชิญเข้าไซต์ เตรียมรายการใน trusted SQL console แล้วส่งอีเมลเชิญผ่าน Auth Admin ตั้ง template ลิงก์ไปที่ `{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=invite` ผู้ใช้ตั้งรหัสผ่านแล้วเปิด workspace เพื่อรับสมาชิก เมื่อเข้า Google ด้วยบัญชีที่ Auth เชื่อมกับผู้ใช้เดิม membership จะอ้าง user UUID เดิม การ claim ตรวจ confirmed email จาก auth.users และวันหมดอายุใน transaction เดียว
+
+```sql
+insert into private.invites(email,site_id,role,expires_at)
+values(lower('<invite email>'),'<site UUID>','foreman', now()+interval '3 days');
+```
+
+ถอนสิทธิ์โดยลบแถว site_members หรือ org_heads ที่เกี่ยวข้อง หรือปลด contractor_id บน assignment ตามขอบเขตที่ต้องการ ประวัติการเปลี่ยนแปลงอยู่ใน private.access_history สำหรับผู้ดูแล
+
+## Google และ recovery
+
+กำหนด Google provider ใน Supabase Auth และเก็บ client secret ที่บริการ ตั้ง Google authorized redirect URI ตรงกับ callback ของ Supabase ตั้ง Site URL และ allowlist ของ Supabase ให้ตรงกับ origin ของแอปและ /auth/callback ถ้าใช้อีเมลกู้บัญชี ให้ตั้ง recovery template ไปที่ `{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=recovery` แยกการตั้งค่า local กับ staging ทดสอบการส่งจริง ลิงก์หมดอายุ ยกเลิก OAuth และการเชื่อมบัญชีเดิมใน staging ก่อนทดลองกับทีม
+
+## ตรวจงาน
+
+รัน `npm run lint`, `npm run typecheck`, `npm run build` จากนั้น seed และรัน `npm test` เพื่อทดสอบ Auth, refresh, RLS, Storage, สิทธิ์แก้ชื่องานรายบทบาท และการถอนสิทธิ์ทุกบทบาทระหว่าง session จริง
+
+ชุดทดสอบ SQL (`tests/invitations.sql` และ `tests/audit.sql`) รันหลัง seed ด้วย `psql -X -h 127.0.0.1 -p <db port> -U postgres -d postgres -v ON_ERROR_STOP=1 -f <ไฟล์>` ทั้งสองไฟล์ rollback เอง ใน WSL ให้ใส่ `-X` เสมอ เพราะ psql ที่มากับ Supabase native crash ("stack smashing") เมื่ออ่าน psqlrc ส่วน `supabase db query --file` รันไฟล์หลายคำสั่งไม่ได้ รัน `npx playwright install chromium` และ `npx playwright test` สำหรับ browser บน viewport มือถือ ให้ port 3000 ว่างสำหรับ webServer หยุด local stack เมื่อเสร็จด้วย `supabase stop`
+
+ฐานข้อมูลและ audit อยู่ที่ supabase/migrations หน้าล็อกอินและ callback อยู่ใน app/auth และ authenticated file endpoint อยู่ใน app/api/files สถานะการทดสอบแต่ละสภาพแวดล้อมให้ยึดจากผลการรันจริง
+
+## ผลตรวจ Phase 1 วันที่ 6 ธันวาคม 2026
+
+Local ใช้ Next.js 16.5.0 และ Supabase native บน Ubuntu 24.04 ใน WSL สร้าง fixtures ซ้ำสองรอบสำเร็จ lint, typecheck และ production build ผ่าน ชุดทดสอบ backend ผ่าน 7 กรณี และ Playwright Chromium ที่ viewport มือถือผ่าน 8 กรณี รวมถอนสิทธิ์ระหว่าง session, เปิดลิงก์ไฟล์เดิม, invite/recovery callback, ลิงก์ใช้ซ้ำ และการยกเลิกที่ callback
+
+หลัง seed ใช้ psql เชื่อมฐาน local แล้วรัน tests/invitations.sql ด้วย ON_ERROR_STOP=1 เพื่อตรวจบัญชีอีเมลผิด การรับคำเชิญด้วยอีเมลตรง และการรับซ้ำ สคริปต์ rollback การเปลี่ยนแปลงเมื่อผ่าน รอบนี้ตรวจผ่านแล้ว
+
+ยังต้องตั้งค่า Google OAuth และระบบอีเมล staging ก่อนทดสอบ Google sign-in, การเชื่อมกับบัญชีรหัสผ่านเดิม และการส่งอีเมลถึงผู้รับจริง การทดสอบ callback ใน local ใช้ลิงก์จริงจาก Auth Admin generateLink

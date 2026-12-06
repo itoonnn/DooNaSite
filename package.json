@@ -1,0 +1,28 @@
+{
+  "name": "doonasite",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "oxlint app lib proxy.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "node --env-file=.env.local --test tests/access.mjs"
+  },
+  "dependencies": {
+    "next": "16.5.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "@supabase/ssr": "0.12.7",
+    "@supabase/supabase-js": "2.120.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.0",
+    "@types/react": "^19",
+    "@types/node": "^24",
+    "@types/react-dom": "^19",
+    "oxlint": "^1",
+    "@playwright/test": "1.65.2",
+    "supabase": "3.5.0"
+  }
+}
