@@ -86,7 +86,7 @@ export default async function Join({ params, searchParams }: {
             <h1 className="section-title">{t("join.title")}</h1>
             <p className="join-role">
               <Icon name={invite.role === "contractor" ? "build" : "people"} />
-              {t(invite.role === "site_head" ? "role.site_head" : invite.role === "contractor" ? "role.contractor" : "role.foreman")}
+              {t(invite.role === "site_head" ? "role.site_head" : invite.role === "contractor" ? "role.contractor" : invite.role === "chief" ? "role.chief" : "role.foreman")}
               {invite.task && <> · {invite.task}</>}
             </p>
             {e && errorKey[e] && <p className="notice error" role="alert"><Icon name="alert" />{t(errorKey[e])}</p>}

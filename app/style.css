@@ -1444,3 +1444,6 @@ details.orig summary {
 .invite-link > div { display: grid; gap: 8px; min-width: 0; flex: 1; }
 .invite-link .input { font-size: 0.85rem; }
 .join-role { display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--navy); }
+.team-task.closed { opacity: 0.6; }
+.link-notice { text-decoration: none; color: inherit; }
+.link-notice .chev { margin-left: auto; }

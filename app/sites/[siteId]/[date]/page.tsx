@@ -47,10 +47,11 @@ export default async function ReportPage({ params, searchParams }: {
   const site = await staffSite(siteId);
   if (!site) notFound();
   const { db, user } = await session();
-  const [report, phases] = await Promise.all([
+  const [report, phases, contractorUpdates] = await Promise.all([
     db.from("daily_reports").select("id,status,no_work_reason,submitted_at")
       .eq("site_id", siteId).eq("work_date", date).maybeSingle(),
     db.from("phases").select("id,name,icon,name_i18n").eq("site_id", siteId),
+    db.from("task_updates").select("id", { count: "exact", head: true }).eq("site_id", siteId).eq("status", "pending"),
   ]);
   const entries: Entry[] = report.data
     ? ((await db.from("report_entries")
@@ -145,6 +146,13 @@ export default async function ReportPage({ params, searchParams }: {
           )}
         </div>
       </div>
+
+      {(contractorUpdates.count ?? 0) > 0 && (
+        <Link className="notice info link-notice" href={`/sites/${siteId}/updates`}>
+          <Icon name="build" />{t("updates.waiting", { count: String(contractorUpdates.count) })}
+          <Icon className="chev" name="chevron" />
+        </Link>
+      )}
 
       {error && (
         <p className="notice error" role="alert">

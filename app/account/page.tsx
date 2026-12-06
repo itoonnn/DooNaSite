@@ -79,7 +79,10 @@ export default async function Account() {
             </Link>
           ))}
           {(heads.data ?? []).length > 0 && (
-            <Link className="btn btn-secondary btn-block" href="/sites/new"><Icon name="plus" />{t("manage.newSite")}</Link>
+            <>
+              <Link className="btn btn-secondary btn-block" href="/sites/new"><Icon name="plus" />{t("manage.newSite")}</Link>
+              <Link className="btn btn-ghost btn-block" href="/projects"><Icon name="flag" />{t("projects.title")}</Link>
+            </>
           )}
         </section>
       )}

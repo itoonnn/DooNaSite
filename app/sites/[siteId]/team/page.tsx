@@ -23,10 +23,12 @@ export default async function Team({ params }: { params: Promise<{ siteId: strin
   if (!site || !isManager(site.role)) notFound();
   const chief = site.role === "chief";
   const { db, user } = await session();
-  const [team, tasks] = await Promise.all([
+  const [team, tasks, siteRow] = await Promise.all([
     db.rpc("site_team", { p_site: siteId }),
-    db.from("assignments").select("id,title,contractor_id").eq("site_id", siteId).order("title"),
+    db.from("assignments").select("id,title,contractor_id,closed_at").eq("site_id", siteId).order("closed_at", { nullsFirst: true }).order("title"),
+    db.from("sites").select("org_id").eq("id", siteId).single(),
   ]);
+  const orgId = siteRow.data?.org_id as string;
   if (team.error || tasks.error) throw Error("team_load_failed");
   const rows = (team.data ?? []) as Row[];
   const members = rows.filter((r) => r.kind === "member");
@@ -64,6 +66,22 @@ export default async function Team({ params }: { params: Promise<{ siteId: strin
     revalidatePath(path);
     redirect(path);
   }
+  async function removeChief(form: FormData) {
+    "use server";
+    const { db } = await session();
+    const { data } = await db.from("sites").select("org_id").eq("id", siteId).single();
+    await db.rpc("remove_chief", { p_org: data?.org_id, p_user: String(form.get("user")) });
+    revalidatePath(path);
+    redirect(path);
+  }
+  async function closeTask(form: FormData) {
+    "use server";
+    const { db } = await session();
+    await db.from("assignments").update({ closed_at: form.get("closed") === "1" ? null : new Date().toISOString() })
+      .eq("id", String(form.get("task"))).eq("site_id", siteId);
+    revalidatePath(path);
+    redirect(path);
+  }
   async function unassign(form: FormData) {
     "use server";
     const { db } = await session();
@@ -85,7 +103,19 @@ export default async function Team({ params }: { params: Promise<{ siteId: strin
         {chiefs.map((c) => (
           <article key={c.id} className="entry team-row">
             <span className="team-name">{who(c)}{c.id === user.id && <span className="hint"> · {t("team.you")}</span>}</span>
-            <span className="status info">{t("role.chief")}</span>
+            <div className="row">
+              <span className="status info">{t("role.chief")}</span>
+              {chief && c.id !== user.id && (
+                <details className="confirm">
+                  <summary className="btn btn-ghost">{t("team.remove")}</summary>
+                  <form action={removeChief} className="confirm-body">
+                    <input type="hidden" name="user" value={c.id} />
+                    <p className="hint">{t("team.removeChiefHint")}</p>
+                    <button className="btn btn-danger">{t("team.removeConfirm")} {who(c)}</button>
+                  </form>
+                </details>
+              )}
+            </div>
           </article>
         ))}
         {members.map((m) => (
@@ -120,7 +150,8 @@ export default async function Team({ params }: { params: Promise<{ siteId: strin
       {chief && (
         <section className="card">
           <h2 className="section-title"><Icon name="plus" />{t("team.inviteTitle")}</h2>
-          <InviteForm site={siteId} lang={lang} roles={["foreman", "site_head"]} />
+          <InviteForm site={siteId} org={orgId} lang={lang} roles={["foreman", "site_head", "chief"]} />
+          <p className="hint">{t("team.chiefHint")}</p>
         </section>
       )}
 
@@ -130,11 +161,11 @@ export default async function Team({ params }: { params: Promise<{ siteId: strin
           {memberInvites.map((i) => (
             <article key={i.email + i.role} className="entry team-row">
               <span className="team-name">{i.email}
-                <span className="hint">{t(i.role === "site_head" ? "role.site_head" : "role.foreman")} · {t("team.expires")} {fmt.date(i.expires_at!.slice(0, 10), "medium")}</span>
+                <span className="hint">{t(i.role === "site_head" ? "role.site_head" : i.role === "chief" ? "role.chief" : "role.foreman")} · {t("team.expires")} {fmt.date(i.expires_at!.slice(0, 10), "medium")}</span>
               </span>
               {chief && (
                 <div className="row">
-                  <InviteForm site={siteId} lang={lang} roles={[i.role as "foreman" | "site_head"]} fixed={{ email: i.email, lang: inviteLang(i) }} compact />
+                  <InviteForm site={siteId} org={orgId} lang={lang} roles={[i.role as "foreman" | "site_head" | "chief"]} fixed={{ email: i.email, lang: inviteLang(i) }} compact />
                   <form action={cancel}><input type="hidden" name="invite" value={i.id} />
                     <button className="btn btn-ghost">{t("team.cancel")}</button></form>
                 </div>
@@ -150,9 +181,16 @@ export default async function Team({ params }: { params: Promise<{ siteId: strin
         {(tasks.data ?? []).map((a) => {
           const pending = invites.find((i) => i.task_id === a.id);
           return (
-            <article key={a.id} className="entry team-task">
-              <strong>{a.title}</strong>
-              {a.contractor_id ? (
+            <article key={a.id} className={"entry team-task" + (a.closed_at ? " closed" : "")}>
+              <div className="row spread">
+                <strong>{a.title}</strong>
+                <form action={closeTask}>
+                  <input type="hidden" name="task" value={a.id} /><input type="hidden" name="closed" value={a.closed_at ? "1" : "0"} />
+                  {a.closed_at && <span className="status neutral" style={{ marginRight: 8 }}>{t("manage.closed")}</span>}
+                  <button className="btn btn-ghost">{a.closed_at ? t("manage.reopen") : t("team.closeTask")}</button>
+                </form>
+              </div>
+              {a.closed_at ? null : a.contractor_id ? (
                 <div className="row">
                   <span className="status success">{contractorNames.get(a.contractor_id) || t("role.contractor")}</span>
                   <form action={unassign}><input type="hidden" name="task" value={a.id} />

@@ -9,7 +9,7 @@ export type InviteResult = { link?: string; email?: string; error?: MessageKey }
 function errorOf(message: string | undefined): MessageKey {
   if (message?.includes("invalid_email")) return "team.errEmail";
   if (message?.includes("task_taken")) return "team.errTaken";
-  if (message?.includes("not_allowed")) return "team.errAllowed";
+  if (message?.includes("not_allowed") || message?.includes("not_self")) return "team.errAllowed";
   return "team.errFailed";
 }
 
@@ -22,9 +22,10 @@ export async function inviteAction(_: InviteResult, form: FormData): Promise<Inv
   const role = String(form.get("role") ?? "");
   const task = String(form.get("task") ?? "") || null;
   const lang = String(form.get("lang") ?? "th");
-  const { data, error } = await db.rpc("invite_member", {
-    p_site: site, p_email: email, p_role: role, p_assignment: task, p_lang: isLang(lang) ? lang : "th",
-  });
+  const chosen = isLang(lang) ? lang : "th";
+  const { data, error } = role === "chief"
+    ? await db.rpc("invite_chief", { p_org: String(form.get("org") ?? ""), p_email: email, p_lang: chosen })
+    : await db.rpc("invite_member", { p_site: site, p_email: email, p_role: role, p_assignment: task, p_lang: chosen });
   if (error || typeof data !== "string") return { error: errorOf(error?.message) };
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host");

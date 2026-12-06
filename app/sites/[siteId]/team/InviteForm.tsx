@@ -8,8 +8,10 @@ type Props = {
   site: string;
   lang: Lang;
   /** Roles to choose from; one role hides the picker. */
-  roles: ("foreman" | "site_head" | "contractor")[];
+  roles: ("foreman" | "site_head" | "contractor" | "chief")[];
   task?: string;
+  /** Organisation, for chief invitations. */
+  org?: string;
   /** Re-issue a link for a known invite: fields are fixed and hidden. */
   fixed?: { email: string; lang: Lang };
   compact?: boolean;
@@ -20,7 +22,7 @@ type Props = {
 // Invite by email, then share the link (LINE, SMS) – no email service needed.
 // The page refreshes after each invite (the pending list changes), so callers
 // keep this component at a stable position/key: the new link stays on screen.
-export default function InviteForm({ site, lang, roles, task, fixed, compact, toggle }: Props) {
+export default function InviteForm({ site, lang, roles, task, org, fixed, compact, toggle }: Props) {
   const t = translator(lang);
   const [state, action, pending] = useActionState<InviteResult, FormData>(inviteAction, null);
   const [copied, setCopied] = useState(false);
@@ -43,6 +45,7 @@ export default function InviteForm({ site, lang, roles, task, fixed, compact, to
       {(open || fixed) && <form action={action} className={compact ? "row" : "section"} onSubmit={() => setCopied(false)}>
         <input type="hidden" name="site" value={site} />
         {task && <input type="hidden" name="task" value={task} />}
+        {org && <input type="hidden" name="org" value={org} />}
         {fixed ? (
           <>
             <input type="hidden" name="email" value={fixed.email} />
