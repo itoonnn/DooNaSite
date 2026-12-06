@@ -1,7 +1,7 @@
 // Provider check: translates synthetic site sentences (numbers, units, trade
 // terms) from each language to Thai and back, and reports whether the numbers
 // survive. Calls the real provider, so it costs a little each run.
-//   TRANSLATOR=claude node --env-file=.env.local scripts/translate-check.mjs
+//   TRANSLATOR=google node --env-file=.env.local scripts/translate-check.mjs
 import { translate, getTranslator } from "../lib/translate.ts";
 
 const samples = {

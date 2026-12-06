@@ -66,7 +66,11 @@ values(lower('<invite email>'),'<site UUID>','foreman', now()+interval '3 days')
 
 **การตัดสินใจ 6 ธ.ค. 2026: ใช้ภาษาไทยอย่างเดียวก่อน** ยังไม่เปิดตัวแปล (`TRANSLATOR` ไม่ได้ตั้ง = `none`) ฟอร์มของโฟร์แมนจึงไม่แสดงตัวเลือกภาษาต้นทางและบันทึกเป็นไทยเสมอ หน้าจอยังเปลี่ยนเป็น 5 ภาษาได้ เมื่อจะเริ่ม pilot หลายภาษา ให้เทียบผู้ให้บริการด้วย `scripts/translate-check.mjs` ชุดเดียวกันก่อนเลือก (ตัวเลือกที่คุยไว้: Claude API และ Google Cloud Translation)
 
-### Claude API (เตรียมไว้แล้ว ยังไม่เปิด)
+### Google Cloud Translation Basic (เลือกใช้ 6 ธ.ค. 2026)
+
+adapter `google` เรียก Cloud Translation API v2 (NMT) ส่งคีย์ใน header `X-goog-api-key` ไม่ใส่ใน URL เปิดใช้: ตั้ง `TRANSLATOR=google` และ `GOOGLE_TRANSLATE_API_KEY` (ฝั่ง server เท่านั้น) แอปจะแสดงตัวเลือกภาษาต้นทางและแปลเฉพาะเมื่อมีคีย์ ถ้าไม่มีคีย์ยังเป็นภาษาไทยอย่างเดียว คีย์ผิด ถูกจำกัด หรือยังไม่เปิด API/billing จะรายงาน `not_configured` ทดสอบ: `TRANSLATOR=google node --env-file=.env.local scripts/translate-check.mjs` ตามหน้าราคาของ Google แบบ Basic ฟรีเดือนละ 500,000 ตัวอักษร เกินจากนั้นประมาณ $20 ต่อล้านตัวอักษร (ควรเช็กหน้าราคาล่าสุด) Basic สั่งให้รักษาตัวเลขหรือศัพท์เฉพาะไม่ได้ หน้าตรวจก่อนส่งจึงเทียบตัวเลขให้เสมอ
+
+### Claude API (เตรียมไว้เป็นทางเลือก ยังไม่เปิด)
 
 ตูนอนุมัติให้ใช้ Claude API เมื่อ 6 ธ.ค. 2026 adapter `claude` ใน `lib/translate.ts` เรียก Claude Opus 5.5 (effort low) ผ่าน `@anthropic-ai/sdk` 1.17.0 พร้อม server-side fallback เมื่อโมเดลหลักปฏิเสธ คำสั่งระบบบังคับให้คงตัวเลข หน่วย และชื่อแกน/ชั้นตามต้นฉบับ และถือข้อความรายงานเป็นข้อมูล ไม่ใช่คำสั่ง
 
