@@ -184,4 +184,11 @@ export const my: Dict = {
   "outbox.discard": "ပယ်ရန်",
   "outbox.discardHint": "ဤအရာ ဆာဗာသို့ မရောက်သေးပါ။ ပယ်ပြီးလျှင် ပြန်ယူ၍ မရပါ",
   "outbox.discardConfirm": "ပယ်ရန် အတည်ပြု",
+  "entry.conflict.edited": "သင်ဖွင့်ပြီးနောက် ဤအရာကို အခြားစက်မှ ပြင်ထားသည်။ မည်သည့်ဗားရှင်းကို သုံးမည် ရွေးပါ",
+  "entry.conflict.submitted": "ဤအရာကို အခြားစက်မှ ပို့ပြီးဖြစ်သည်။ ဤဖုန်းထဲက ဗားရှင်းကို မပို့ရသေးပါ",
+  "entry.conflict.keepMine": "ဤဖုန်းထဲက ဗားရှင်းကို သုံးရန်",
+  "entry.conflict.loadLatest": "နောက်ဆုံးဗားရှင်းကို ဖွင့်ရန်",
+  "entry.conflict.viewReport": "အစီရင်ခံစာ ကြည့်ရန်",
+  "entry.conflict.discardMine": "ဤဖုန်းထဲက ဗားရှင်းကို ပယ်ရန်",
+  "outbox.conflictHint": "ဤအရာကို အခြားစက်မှ ပြင် သို့မဟုတ် ပို့ထားသည်။ ဖွင့်ပြီး နောက်ဆုံးဗားရှင်းကို ကြည့်ပါ",
 };

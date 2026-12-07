@@ -30,6 +30,11 @@ export type LocalDraft = {
   translation?: Translation;
   help?: { id: string; title: string };
   lastError?: string;
+  /**
+   * The server version (updated_at) this device started from: null for a new
+   * entry, undefined for drafts saved before versions were tracked (no check).
+   */
+  base?: string | null;
 };
 
 const DB = "doonasite", STORE = "drafts";

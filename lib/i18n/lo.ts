@@ -184,4 +184,11 @@ export const lo: Dict = {
   "outbox.discard": "ຖິ້ມ",
   "outbox.discardHint": "ລາຍການນີ້ຍັງບໍ່ເຖິງເຊີບເວີ ຖິ້ມແລ້ວກູ້ຄືນບໍ່ໄດ້",
   "outbox.discardConfirm": "ຢືນຢັນຖິ້ມ",
+  "entry.conflict.edited": "ລາຍການນີ້ຖືກແກ້ຈາກເຄື່ອງອື່ນຫຼັງຈາກທ່ານເປີດ ເລືອກວ່າຈະໃຊ້ສະບັບໃດ",
+  "entry.conflict.submitted": "ລາຍການນີ້ຖືກສົ່ງຈາກເຄື່ອງອື່ນແລ້ວ ສະບັບໃນເຄື່ອງນີ້ຍັງບໍ່ໄດ້ສົ່ງ",
+  "entry.conflict.keepMine": "ໃຊ້ສະບັບໃນເຄື່ອງນີ້",
+  "entry.conflict.loadLatest": "ໂຫຼດສະບັບລ່າສຸດ",
+  "entry.conflict.viewReport": "ເບິ່ງລາຍງານ",
+  "entry.conflict.discardMine": "ຖິ້ມສະບັບໃນເຄື່ອງນີ້",
+  "outbox.conflictHint": "ລາຍການນີ້ຖືກແກ້ ຫຼື ສົ່ງຈາກເຄື່ອງອື່ນແລ້ວ ເປີດເພື່ອເບິ່ງສະບັບລ່າສຸດ",
 };

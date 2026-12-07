@@ -13,9 +13,46 @@ export type Translation = {
 
 const blank = (v: string) => (v.trim() ? v.trim() : null);
 
+/**
+ * The entry changed on the server (another device of the same author) since
+ * this device opened it, and the content differs from this device's version.
+ * Nothing was written. `version` is the server's current updated_at, which the
+ * author can adopt to overwrite on purpose (not possible once submitted).
+ */
+export class EntryConflict extends Error {
+  constructor(public submitted: boolean, public version: string) {
+    super("entry_conflict");
+    this.name = "EntryConflict";
+  }
+}
+export const isConflict = (e: unknown): e is EntryConflict => e instanceof EntryConflict;
+
+function rowOf(draft: LocalDraft, translation?: Translation) {
+  const workers = draft.workers.trim() === "" ? null : Number(draft.workers);
+  return {
+    phase_id: draft.phaseId,
+    ...(translation ?? {
+      description: draft.description.trim(), source_lang: "th", source_text: null,
+      translation_status: "not_needed" as const, back_lang: null, back_text: null, back_of: null,
+    }),
+    location: blank(draft.location),
+    workers: Number.isFinite(workers) ? workers : null,
+    materials: blank(draft.materials),
+    next_plan: blank(draft.nextPlan),
+  };
+}
+
+type ServerRow = ReturnType<typeof rowOf> & { status: string; updated_at: string };
+const CONTENT = ["phase_id", "description", "source_text", "location", "workers", "materials", "next_plan"] as const;
+const sameContent = (server: ServerRow, mine: ReturnType<typeof rowOf>) =>
+  CONTENT.every((k) => (server[k] ?? null) === (mine[k] ?? null));
+
 // Pushes a local draft to the server. Every step is idempotent (client ids,
 // insert-or-ignore, "already exists" uploads), so it is safe to retry after a
 // dropped connection. Submitting is a separate RPC that verifies the files.
+// A version changed elsewhere since this device opened it is not overwritten
+// silently: EntryConflict lets the author choose (a retry of this device's own
+// write has the same content, so it is not a conflict).
 export async function syncEntry(
   db: SupabaseClient,
   draft: LocalDraft,
@@ -25,24 +62,25 @@ export async function syncEntry(
   const report = await db.rpc("ensure_report", { p_site: where.siteId, p_date: where.date });
   if (report.error) throw report.error;
 
-  const existing = await db.from("report_entries").select("status").eq("id", draft.entryId).maybeSingle();
-  if (existing.data?.status !== "submitted") {
-    const workers = draft.workers.trim() === "" ? null : Number(draft.workers);
+  const mine = rowOf(draft, opts.translation);
+  const existing = await db.from("report_entries").select("status,updated_at," + CONTENT.join(","))
+    .eq("id", draft.entryId).maybeSingle<ServerRow>();
+  if (existing.error) throw existing.error;
+  const server = existing.data;
+  if (draft.base !== undefined && (server?.updated_at ?? null) !== draft.base && server && !sameContent(server, mine)) {
+    throw new EntryConflict(server.status === "submitted", server.updated_at);
+  }
+  if (server?.status !== "submitted") {
     const saved = await db.from("report_entries").upsert({
       id: draft.entryId,
       report_id: report.data.id,
       site_id: where.siteId,
-      phase_id: draft.phaseId,
-      ...(opts.translation ?? {
-        description: draft.description.trim(), source_lang: "th", source_text: null,
-        translation_status: "not_needed", back_lang: null, back_text: null, back_of: null,
-      }),
-      location: blank(draft.location),
-      workers: Number.isFinite(workers) ? workers : null,
-      materials: blank(draft.materials),
-      next_plan: blank(draft.nextPlan),
-    });
+      ...mine,
+    }).select("updated_at").single();
     if (saved.error) throw saved.error;
+    // This device now holds the latest version: later retries or edits from
+    // here are not conflicts. (Callers persist the draft object they passed.)
+    draft.base = saved.data.updated_at;
 
     const total = draft.photos.length;
     let done = 0;

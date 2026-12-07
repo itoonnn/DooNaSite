@@ -5,7 +5,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { compress, deleteDraft, draftKey, isQuotaError, loadDraft, saveDraft, type DraftStage, type LocalDraft, type LocalPhoto } from "@/lib/draft-store";
 import { isNetworkError } from "@/lib/outbox";
-import { removeRemotePhoto, syncEntry, type Progress, type Translation } from "@/lib/entry-sync";
+import { isConflict, removeRemotePhoto, syncEntry, type Progress, type Translation } from "@/lib/entry-sync";
 import { errorKey, isLang, LANG_NAMES, LANG_TAGS, LANGS, translator, type Lang, type MessageKey } from "@/lib/i18n";
 import { missingNumbers, numbersIn, sameNumbers } from "@/lib/numbers";
 import { Icon, phaseIcon } from "@/lib/icons";
@@ -14,7 +14,7 @@ import { useDictation } from "./useDictation";
 export type ServerEntry = {
   id: string; phase_id: string; description: string; location: string | null; workers: number | null;
   materials: string | null; next_plan: string | null; attachments: { id: string; storage_path: string }[];
-  source_lang?: string; source_text?: string | null;
+  source_lang?: string; source_text?: string | null; updated_at?: string;
 };
 type Fields = Pick<LocalDraft, "phaseId" | "description" | "location" | "workers" | "materials" | "nextPlan">;
 type Shown = { id: string; url: string; remote?: string };
@@ -66,6 +66,10 @@ export default function EntryForm({ userId, siteId, siteName, date, dateLabel, p
   const [helpSent, setHelpSent] = useState(false);
   // A queued draft stays queued until its content is changed again.
   const loaded = useRef<{ stage: DraftStage; snapshot: string }>({ stage: "editing", snapshot: "" });
+  // The server version this device started from (see LocalDraft.base). A
+  // cached offline page may carry another entry's data, so only trust a match.
+  const base = useRef<string | null | undefined>(initial?.id === entryId ? initial.updated_at ?? null : null);
+  const [conflict, setConflict] = useState<{ submitted: boolean; version: string } | null>(null);
   const urls = useRef(new Map<string, string>());
   const dictation = useDictation((text) =>
     setFields((f) => ({ ...f, description: (f.description.trim() ? f.description.trimEnd() + " " : "") + text })),
@@ -89,6 +93,7 @@ export default function EntryForm({ userId, siteId, siteName, date, dateLabel, p
         const restored = { phaseId: saved.phaseId, description: saved.description, location: saved.location,
           workers: saved.workers, materials: saved.materials, nextPlan: saved.nextPlan };
         loaded.current = { stage: saved.stage ?? "editing", snapshot: JSON.stringify([restored, saved.photos.map((x) => x.id)]) };
+        base.current = saved.base;
       }
     }).catch(() => undefined).finally(() => setReady(true));
     const map = urls.current;
@@ -101,7 +106,7 @@ export default function EntryForm({ userId, siteId, siteName, date, dateLabel, p
     const timer = setTimeout(() => {
       const same = JSON.stringify([fields, local.map((x) => x.id)]) === loaded.current.snapshot;
       saveDraft({ key, entryId, ...fields, sourceLang, photos: local, updatedAt: Date.now(),
-        siteId, siteName, date, stage: same ? loaded.current.stage : "editing" })
+        siteId, siteName, date, stage: same ? loaded.current.stage : "editing", base: base.current })
         .catch((e) => isQuotaError(e) && setNotice({ tone: "error", key: "entry.error.storage" }));
     }, 400);
     return () => clearTimeout(timer);
@@ -187,6 +192,7 @@ export default function EntryForm({ userId, siteId, siteName, date, dateLabel, p
   async function keepLocally(stage: DraftStage) {
     const draft: LocalDraft = {
       key, entryId, ...fields, sourceLang, photos: local, updatedAt: Date.now(), siteId, siteName, date, stage,
+      base: base.current,
       translation: stage === "queued" ? tr ?? undefined : undefined,
       help: needHelp && helpText.trim() ? { id: helpId, title: helpText.trim() } : undefined,
     };
@@ -202,7 +208,8 @@ export default function EntryForm({ userId, siteId, siteName, date, dateLabel, p
 
   async function send() {
     setBusy(true);
-    const draft: LocalDraft = { key, entryId, ...fields, photos: local, updatedAt: Date.now(), siteId, siteName, date };
+    setConflict(null);
+    const draft: LocalDraft = { key, entryId, ...fields, sourceLang, photos: local, updatedAt: Date.now(), siteId, siteName, date, base: base.current };
     if (!navigator.onLine) {
       try { await keepLocally("queued"); setStep("queued"); } catch { /* notice shown */ }
       return setBusy(false);
@@ -227,7 +234,15 @@ export default function EntryForm({ userId, siteId, siteName, date, dateLabel, p
       setStep("sent");
       window.scrollTo({ top: 0 });
     } catch (error) {
-      if (isNetworkError(error)) {
+      // The server may now hold this device's version (written before the error).
+      if (draft.base !== base.current) {
+        base.current = draft.base;
+        await saveDraft(draft).catch(() => undefined);
+      }
+      if (isConflict(error)) {
+        setNotice(null);
+        setConflict({ submitted: error.submitted, version: error.version });
+      } else if (isNetworkError(error)) {
         try { await keepLocally("queued"); setStep("queued"); window.scrollTo({ top: 0 }); } catch { /* notice shown */ }
       } else {
         setNotice({ tone: "error", key: errorKey((error as { message?: string })?.message, "entry") });
@@ -346,14 +361,41 @@ export default function EntryForm({ userId, siteId, siteName, date, dateLabel, p
           <p className="notice attention"><Icon name="flag" />{t("entry.needHelp")}: {helpText}</p>
         )}
         {status}
-        <div className="actions">
+        {conflict ? (
+          <div className="card conflict" role="alert">
+            <p className="notice attention"><Icon name="alert" />
+              {t(conflict.submitted ? "entry.conflict.submitted" : "entry.conflict.edited")}</p>
+            <div className="actions">
+              {conflict.submitted ? (
+                <>
+                  <a className="btn btn-secondary" href={report}>{t("entry.conflict.viewReport")}</a>
+                  <button type="button" className="btn btn-danger" disabled={busy}
+                    onClick={async () => { await deleteDraft(key).catch(() => undefined); location.href = report; }}>
+                    {t("entry.conflict.discardMine")}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button type="button" className="btn btn-secondary" disabled={busy}
+                    onClick={async () => { await deleteDraft(key).catch(() => undefined); location.reload(); }}>
+                    {t("entry.conflict.loadLatest")}
+                  </button>
+                  <button type="button" className="btn btn-lg" disabled={busy}
+                    onClick={() => { base.current = conflict.version; void send(); }}>
+                    <Icon name="send" />{t("entry.conflict.keepMine")}
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        ) : <div className="actions">
           <button type="button" className="btn btn-secondary" onClick={() => { setTr(null); setStep("capture"); }} disabled={busy}>
             <Icon name="pencil" />{t("entry.edit")}
           </button>
           <button type="button" className="btn btn-lg" onClick={send} disabled={busy}>
             <Icon name="send" />{t("entry.send")}
           </button>
-        </div>
+        </div>}
       </div>
     );
   }

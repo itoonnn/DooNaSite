@@ -31,7 +31,7 @@ export default async function NewEntry({ params, searchParams }: {
   let returnNote: string | undefined;
   if (entry && /^[0-9a-f-]{36}$/i.test(entry)) {
     const found = await db.from("report_entries")
-      .select("id,status,phase_id,description,location,workers,materials,next_plan,author_id,source_lang,source_text,attachments(id,storage_path)")
+      .select("id,status,updated_at,phase_id,description,location,workers,materials,next_plan,author_id,source_lang,source_text,attachments(id,storage_path)")
       .eq("id", entry).maybeSingle();
     if (found.data?.status === "submitted") redirect(`/sites/${siteId}/${date}`);
     if (found.data && found.data.author_id === user.id) initial = found.data;

@@ -184,4 +184,11 @@ export const km: Dict = {
   "outbox.discard": "បោះចោល",
   "outbox.discardHint": "ធាតុនេះមិនទាន់ដល់ម៉ាស៊ីនមេ បោះចោលហើយយកមកវិញមិនបាន",
   "outbox.discardConfirm": "បញ្ជាក់បោះចោល",
+  "entry.conflict.edited": "ធាតុនេះត្រូវបានកែពីឧបករណ៍ផ្សេង ក្រោយអ្នកបើក សូមជ្រើសកំណែដែលត្រូវប្រើ",
+  "entry.conflict.submitted": "ធាតុនេះត្រូវបានផ្ញើពីឧបករណ៍ផ្សេងរួចហើយ កំណែក្នុងទូរស័ព្ទនេះមិនទាន់ផ្ញើ",
+  "entry.conflict.keepMine": "ប្រើកំណែក្នុងទូរស័ព្ទនេះ",
+  "entry.conflict.loadLatest": "បើកកំណែចុងក្រោយ",
+  "entry.conflict.viewReport": "មើលរបាយការណ៍",
+  "entry.conflict.discardMine": "បោះចោលកំណែក្នុងទូរស័ព្ទនេះ",
+  "outbox.conflictHint": "ធាតុនេះត្រូវបានកែ ឬផ្ញើពីឧបករណ៍ផ្សេង សូមបើកមើលកំណែចុងក្រោយ",
 };

@@ -4,7 +4,7 @@
 // offline, the entry stays on the device with the error shown.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { deleteDraft, listDrafts, saveDraft } from "./draft-store";
-import { syncEntry } from "./entry-sync";
+import { isConflict, syncEntry } from "./entry-sync";
 
 export const isNetworkError = (e: unknown) =>
   (typeof navigator !== "undefined" && !navigator.onLine) || e instanceof TypeError || /fetch|network|Failed to/i.test(String((e as Error)?.message));
@@ -28,7 +28,9 @@ export function flushOutbox(db: SupabaseClient, userId: string): Promise<number>
           sent++;
         } catch (error) {
           if (isNetworkError(error)) break;
-          await saveDraft({ ...d, lastError: String((error as { message?: string })?.message ?? "failed") });
+          // Changed on another device: stop retrying; the author opens it and chooses.
+          await saveDraft({ ...d, ...(isConflict(error) ? { stage: "editing" as const } : {}),
+            lastError: String((error as { message?: string })?.message ?? "failed") });
         }
       }
     } finally {

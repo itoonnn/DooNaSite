@@ -249,6 +249,14 @@ a {
   .shell:has(.dock) .page {
     padding-bottom: 16px;
   }
+  /* The chief scans many sites at once on a desktop: cards in a grid. */
+  .page:has(> .site-list) {
+    max-width: 1040px;
+  }
+  .site-list {
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    align-items: start;
+  }
 }
 
 /* ─── Surfaces ──────────────────────────────────────────────────────────── */

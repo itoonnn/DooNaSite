@@ -64,7 +64,8 @@ export default function OutboxList({ lang }: { lang: Lang }) {
             </div>
             <p className="entry-body">{d.description || "—"}</p>
             <p className="hint">{t("outbox.photos", { count: String(d.photos.length) })}</p>
-            {d.lastError && <p className="notice error"><Icon name="alert" />{t("outbox.errorHint")}</p>}
+            {d.lastError && <p className="notice error"><Icon name="alert" />
+              {t(d.lastError === "entry_conflict" ? "outbox.conflictHint" : "outbox.errorHint")}</p>}
             <div className="row">
               {href && <a className="btn btn-secondary" href={href}>{t(d.stage === "translate" ? "outbox.review" : "outbox.open")}</a>}
               <details className="confirm">
