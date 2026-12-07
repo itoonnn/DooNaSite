@@ -1012,6 +1012,23 @@ fieldset.plain > legend {
   transform: scale(1.03);
 }
 
+/* When the camera took the photo, over its lower corner. */
+.entry-photos .photo-link {
+  position: relative;
+}
+.entry-photos .taken {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgb(23 43 77 / 72%);
+  color: #fff;
+  font-size: 12px;
+  line-height: 1.5;
+  pointer-events: none;
+}
+
 .entry-photos > :first-child:nth-last-child(n + 2) {
   grid-column: span 2;
   grid-row: span 2;

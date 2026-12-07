@@ -18,7 +18,7 @@ type Comment = { id: string; kind: string; body: string; author_id: string; crea
 type Entry = {
   id: string; status: string; review_status: string; phase_id: string; phase_name: string | null; description: string;
   location: string | null; workers: number | null; materials: string | null; next_plan: string | null;
-  author_id: string; submitted_at: string | null; attachments: { id: string }[]; entry_comments: Comment[];
+  author_id: string; submitted_at: string | null; attachments: { id: string; taken_at?: string | null }[]; entry_comments: Comment[];
   source_lang: string; source_text: string | null; translation_status: string;
 };
 
@@ -55,7 +55,7 @@ export default async function ReportPage({ params, searchParams }: {
   ]);
   const entries: Entry[] = report.data
     ? ((await db.from("report_entries")
-        .select("id,status,review_status,phase_id,phase_name,description,location,workers,materials,next_plan,author_id,submitted_at,source_lang,source_text,translation_status,attachments(id),entry_comments(id,kind,body,author_id,created_at,body_lang,body_tr,tr_lang)")
+        .select("id,status,review_status,phase_id,phase_name,description,location,workers,materials,next_plan,author_id,submitted_at,source_lang,source_text,translation_status,attachments(id,taken_at),entry_comments(id,kind,body,author_id,created_at,body_lang,body_tr,tr_lang)")
         .eq("report_id", report.data.id).order("submitted_at", { ascending: true })).data ?? [])
     : [];
   const lang = await getLang();

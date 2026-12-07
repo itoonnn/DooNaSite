@@ -36,6 +36,7 @@ export const en: Dict = {
   "report.noWorkPlaceholder": "e.g. heavy rain, whole site stopped",
   "report.noWorkSave": "Save as no work",
   "report.submittedAt": "Sent at {time}",
+  "report.takenAt": "Taken {time}",
   "report.continue": "Continue",
   "report.workers": "{n} workers",
   "report.photos": "{n} photos",

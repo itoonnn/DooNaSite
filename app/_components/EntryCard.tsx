@@ -1,11 +1,13 @@
 import type { ReactNode } from "react";
 import { LANG_NAMES, type Lang, type MessageKey } from "@/lib/i18n";
 import { getFmt, getLang, getT } from "@/lib/lang";
+import { bkkDate } from "@/lib/dates";
 import { Icon, phaseIcon, type IconName } from "@/lib/icons";
 
 export type CardEntry = {
   id: string; phase_name: string | null; description: string; location: string | null; workers: number | null;
-  materials: string | null; next_plan: string | null; submitted_at: string | null; attachments: { id: string }[];
+  materials: string | null; next_plan: string | null; submitted_at: string | null;
+  attachments: { id: string; taken_at?: string | null }[];
   source_lang?: string; source_text?: string | null; translation_status?: string;
 };
 
@@ -48,6 +50,13 @@ export async function EntryCard({ entry, phaseName, icon, author, badge, childre
   const mainText = translated && viewer === src ? entry.source_text! : entry.description;
   const otherText = translated ? (viewer === src ? entry.description : entry.source_text) : null;
   const otherLabel = viewer === src ? t("tr.thai") : t("tr.from", { lang: LANG_NAMES[src] });
+  // When the photo was taken (from the camera), with the date if not the day it was sent.
+  const taken = (at?: string | null) => {
+    if (!at) return null;
+    const day = bkkDate(new Date(at));
+    const sameDay = entry.submitted_at && day === bkkDate(new Date(entry.submitted_at));
+    return t("report.takenAt", { time: (sameDay ? "" : fmt.date(day, "medium") + " ") + fmt.time(at) });
+  };
   return (
     <article className="entry" id={"entry-" + entry.id}>
       <div className="row spread">
@@ -64,9 +73,11 @@ export async function EntryCard({ entry, phaseName, icon, author, badge, childre
               <Icon name="x" size={24} />
             </span>
           ) : (
-            <a key={a.id} href={"/api/media/" + a.id} target="_blank" rel="noreferrer">
+            <a key={a.id} href={"/api/media/" + a.id} target="_blank" rel="noreferrer" className="photo-link"
+              title={taken(a.taken_at) ?? undefined}>
               {/* eslint-disable-next-line @next/next/no-img-element -- private, per-request media */}
               <img src={"/api/media/" + a.id} alt={`รูปที่ ${i + 1} ${phaseName}`} loading="lazy" />
+              {a.taken_at && <span className="taken">{taken(a.taken_at)}</span>}
             </a>
           ))}
         </div>

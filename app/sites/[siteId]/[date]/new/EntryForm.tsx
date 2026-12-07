@@ -7,6 +7,7 @@ import { compress, deleteDraft, draftKey, isQuotaError, loadDraft, saveDraft, ty
 import { isNetworkError } from "@/lib/outbox";
 import { isConflict, removeRemotePhoto, syncEntry, type Progress, type Translation } from "@/lib/entry-sync";
 import { errorKey, isLang, LANG_NAMES, LANG_TAGS, LANGS, translator, type Lang, type MessageKey } from "@/lib/i18n";
+import { takenAt } from "@/lib/exif";
 import { missingNumbers, numbersIn, sameNumbers } from "@/lib/numbers";
 import { Icon, phaseIcon } from "@/lib/icons";
 import { useDictation } from "./useDictation";
@@ -125,7 +126,8 @@ export default function EntryForm({ userId, siteId, siteName, date, dateLabel, p
 
   async function addPhotos(files: FileList | null) {
     if (!files?.length) return;
-    const added = await Promise.all([...files].map(async (f) => ({ id: crypto.randomUUID(), ...(await compress(f)) })));
+    const added = await Promise.all([...files].map(async (f) =>
+      ({ id: crypto.randomUUID(), ...(await compress(f)), takenAt: await takenAt(f) })));
     setLocal((cur) => [...cur, ...added]);
     setNotice(null);
   }

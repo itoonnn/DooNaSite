@@ -40,6 +40,7 @@ const th = {
   "report.noWorkPlaceholder": "เช่น ฝนตกหนัก หยุดงานทั้งไซต์",
   "report.noWorkSave": "บันทึกว่าไม่มีงาน",
   "report.submittedAt": "ส่งเมื่อ {time}",
+  "report.takenAt": "ถ่ายเมื่อ {time}",
   "report.continue": "แก้ต่อ",
   "report.workers": "{n} คน",
   "report.photos": "{n} รูป",

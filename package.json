@@ -7,7 +7,7 @@
     "start": "next start",
     "lint": "oxlint app lib proxy.ts",
     "typecheck": "tsc --noEmit",
-    "test": "node --env-file=.env.local --test --test-concurrency=1 tests/numbers.mjs tests/access.mjs tests/reports.mjs tests/review.mjs tests/languages.mjs tests/team.mjs tests/contractors.mjs"
+    "test": "node --env-file=.env.local --test --test-concurrency=1 tests/numbers.mjs tests/exif.mjs tests/access.mjs tests/reports.mjs tests/review.mjs tests/languages.mjs tests/team.mjs tests/contractors.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.17.0",

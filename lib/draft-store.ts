@@ -2,7 +2,8 @@
 // accounts on the same device never see each other's work.
 import type { Translation } from "./entry-sync";
 
-export type LocalPhoto = { id: string; blob: Blob; type: string };
+/** takenAt: from the original file's EXIF, when known (compression strips it). */
+export type LocalPhoto = { id: string; blob: Blob; type: string; takenAt?: string | null };
 /**
  * Where a local entry stands:
  *   editing   – being written (default)

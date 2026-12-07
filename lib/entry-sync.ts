@@ -87,7 +87,8 @@ export async function syncEntry(
     opts.onProgress?.({ done, total });
     for (const photo of draft.photos) {
       const row = await db.from("attachments").upsert(
-        { id: photo.id, entry_id: draft.entryId, site_id: where.siteId, mime_type: photo.type, byte_size: photo.blob.size },
+        { id: photo.id, entry_id: draft.entryId, site_id: where.siteId, mime_type: photo.type, byte_size: photo.blob.size,
+          taken_at: photo.takenAt ?? null },
         { onConflict: "id", ignoreDuplicates: true },
       );
       if (row.error) throw row.error;
