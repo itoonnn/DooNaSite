@@ -93,7 +93,7 @@ values(lower('<invite email>'),'<site UUID>','foreman', now()+interval '3 days')
 - อัปเดต schema: `supabase db push --remote` (ตั้ง `SUPABASE_DB_PASSWORD` จากไฟล์ข้างต้น) ใส่ข้อมูลทดลอง (ไม่ลบรายงานที่คนกรอกไว้): `SEED_KEEP_REPORTS=1 FIXTURES_ALLOW_REMOTE=lciyqmpeuknkhymdlriy.supabase.co node --env-file=.env.staging.local scripts/seed.mjs` ชุดทดสอบ backend ลบรายงานทุกฉบับของไซต์ทดลองก่อนและหลังรัน จึงถูกบล็อกบน staging เว้นแต่ตั้ง `FIXTURES_ALLOW_RESET=yes` ซึ่งจะลบรายงานของไซต์ทดลองทั้งหมด
 - Deploy: `vercel deploy --prod` พร้อม `--build-env`/`--env` ของ `NEXT_PUBLIC_SUPABASE_URL` และ `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` จากไฟล์ข้างต้น
 - Storage บน hosted ผ่าน CDN ที่ cache ไฟล์แยกตาม token แอปจึงดึงไฟล์ด้วย URL ใหม่ทุกครั้ง (`lib/storage.ts`) เพื่อให้ถอนสิทธิ์แล้วปิดทันที การเรียก Storage ตรงด้วย URL เดิมและ token เดิมอาจยังได้ไฟล์จาก cache จนกว่า token หมดอายุ
-- ยังต้องตั้งใน Supabase Dashboard → Authentication → URL Configuration: Site URL `https://doonasite.vercel.app` และ Redirect URL `https://doonasite.vercel.app/**` ก่อนใช้ลิงก์เชิญและกู้บัญชี (ห้ามใช้ `supabase config push` แทน เพราะจะเขียนค่า auth อื่นของ local ทับ staging ทั้งชุด) Google บน staging ยังปิดอยู่ ปุ่มจะแจ้งว่ายังไม่เปิด
+- Supabase Dashboard → Authentication → URL Configuration ตั้งแล้ว 9 ธ.ค. 2026: Site URL `https://doonasite.vercel.app` และ Redirect URL `https://doonasite.vercel.app/**` (ใช้กับลิงก์เชิญและกู้บัญชี) (ห้ามใช้ `supabase config push` แทน เพราะจะเขียนค่า auth อื่นของ local ทับ staging ทั้งชุด) Google บน staging ยังปิดอยู่ ปุ่มจะแจ้งว่ายังไม่เปิด
 - Leaked password protection ของ Auth ใช้ได้เฉพาะแผน Pro ขึ้นไป โปรเจกต์ staging เป็นแผนฟรี คำเตือนนี้จึงคงอยู่จนกว่าจะอัปเกรด
 
 ## ตัวแปลภาษา
