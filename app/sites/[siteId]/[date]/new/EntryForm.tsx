@@ -119,7 +119,7 @@ export default function EntryForm({ userId, siteId, siteName, date, dateLabel, p
     return u;
   };
   const shown: Shown[] = [
-    ...remote.map((a) => ({ id: a.id, url: "/api/media/" + a.id, remote: a.storage_path })),
+    ...remote.map((a) => ({ id: a.id, url: "/api/media/" + a.id + "?w=320", remote: a.storage_path })),
     ...local.map((p) => ({ id: p.id, url: urlOf(p) })),
   ];
   const phase = phases.find((p) => p.id === fields.phaseId);

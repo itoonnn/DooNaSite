@@ -21,7 +21,7 @@ export function SiteCover({ name, seed, coverUrl, photoId, size = "hero", icon =
   icon?: IconName;
   children?: ReactNode;
 }) {
-  const src = coverUrl ?? (photoId ? "/api/media/" + photoId : null);
+  const src = coverUrl ?? (photoId ? "/api/media/" + photoId + "?w=640" : null);
   const h = hue(seed);
   return (
     <div className={"cover cover-" + size} style={{ "--h": h } as React.CSSProperties}>
@@ -46,7 +46,7 @@ export function PhotoStrip({ ids, label }: { ids: string[]; label: string }) {
     <div className="strip" aria-label={label}>
       {shown.map((id) => (
         // eslint-disable-next-line @next/next/no-img-element -- private media
-        <img key={id} src={"/api/media/" + id} alt="" loading="lazy" />
+        <img key={id} src={"/api/media/" + id + "?w=320"} alt="" loading="lazy" />
       ))}
       {ids.length > shown.length && <span className="strip-more">+{ids.length - shown.length}</span>}
     </div>

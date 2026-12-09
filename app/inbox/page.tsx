@@ -61,7 +61,7 @@ export default async function Inbox({ searchParams }: { searchParams: Promise<{ 
     <Link key={e.id} className="link-row" href={`/sites/${e.site_id}/${e.daily_reports.work_date}#entry-${e.id}`}>
       {e.attachments[0] ? (
         // eslint-disable-next-line @next/next/no-img-element -- private media
-        <img className="row-thumb" src={"/api/media/" + e.attachments[0].id} alt="" loading="lazy" />
+        <img className="row-thumb" src={"/api/media/" + e.attachments[0].id + "?w=320"} alt="" loading="lazy" />
       ) : <span className="row-thumb" />}
       <span className="section" style={{ gap: 2, flex: 1, minWidth: 0 }}>
         <strong>{siteName.get(e.site_id)} · {e.phase_name}</strong>

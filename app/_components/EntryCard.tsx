@@ -76,7 +76,7 @@ export async function EntryCard({ entry, phaseName, icon, author, badge, childre
             <a key={a.id} href={"/api/media/" + a.id} target="_blank" rel="noreferrer" className="photo-link"
               title={taken(a.taken_at) ?? undefined}>
               {/* eslint-disable-next-line @next/next/no-img-element -- private, per-request media */}
-              <img src={"/api/media/" + a.id} alt={`รูปที่ ${i + 1} ${phaseName}`} loading="lazy" />
+              <img src={"/api/media/" + a.id + "?w=640"} alt={`รูปที่ ${i + 1} ${phaseName}`} loading="lazy" />
               {a.taken_at && <span className="taken">{taken(a.taken_at)}</span>}
             </a>
           ))}

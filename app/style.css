@@ -1487,3 +1487,4 @@ details.orig summary {
 .net-pill.attention { background: var(--attention-bg); color: var(--attention); }
 .net-pill.offline { background: var(--neutral-bg); color: var(--navy); }
 .done-icon.pending { background: var(--attention-bg); color: var(--attention); }
+

@@ -6,7 +6,7 @@ export function TaskPhotos({ files }: { files: { id: string }[] }) {
       {files.map((f, i) => (
         <a key={f.id} href={"/api/task-media/" + f.id} target="_blank" rel="noreferrer">
           {/* eslint-disable-next-line @next/next/no-img-element -- private, per-request media */}
-          <img src={"/api/task-media/" + f.id} alt={`รูปที่ ${i + 1}`} loading="lazy" />
+          <img src={"/api/task-media/" + f.id + "?w=640"} alt={`รูปที่ ${i + 1}`} loading="lazy" />
         </a>
       ))}
     </div>
