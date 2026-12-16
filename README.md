@@ -157,4 +157,4 @@ Local ใช้ Next.js 16.5.0 และ Supabase native บน Ubuntu 24.04 ใ
 
 หลัง seed ใช้ psql เชื่อมฐาน local แล้วรัน tests/invitations.sql ด้วย ON_ERROR_STOP=1 เพื่อตรวจบัญชีอีเมลผิด การรับคำเชิญด้วยอีเมลตรง และการรับซ้ำ สคริปต์ rollback การเปลี่ยนแปลงเมื่อผ่าน รอบนี้ตรวจผ่านแล้ว
 
-ยังต้องตั้งค่า Google OAuth และระบบอีเมล staging ก่อนทดสอบ Google sign-in, การเชื่อมกับบัญชีรหัสผ่านเดิม และการส่งอีเมลถึงผู้รับจริง การทดสอบ callback ใน local ใช้ลิงก์จริงจาก Auth Admin generateLink
+Google OAuth บน staging ตั้งแล้ว 9 ธ.ค. 2026 (โหมด Testing) แต่ยังไม่ได้ทดสอบ Google sign-in และการเชื่อมกับบัญชีรหัสผ่านเดิม ระบบอีเมล staging (SMTP) ยังไม่ตั้ง จึงยังไม่ได้ทดสอบการส่งอีเมลถึงผู้รับจริง การทดสอบ callback ใน local ใช้ลิงก์จริงจาก Auth Admin generateLink
