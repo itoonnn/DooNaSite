@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { resetReports, password } from "../scripts/fixtures.mjs";
+import { admin, ok, resetReports, password } from "../scripts/fixtures.mjs";
 
 const png = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
@@ -107,4 +107,70 @@ test("progress is shown and checking waits while photos are prepared", async ({ 
   await expect(page.getByRole("button", { name: "ตรวจก่อนส่ง" })).toBeDisabled();
   await expect(thumbs(page)).toHaveCount(30, { timeout: 30_000 });
   await expect(page.getByRole("button", { name: "ตรวจก่อนส่ง" })).toBeEnabled();
+});
+
+const task = "10000000-0000-4000-8000-000000000006";
+const clearUpdates = async () => ok(await admin().from("task_updates").delete().eq("assignment_id", task).select());
+
+async function openTask(page: Page) {
+  await page.goto("/auth/login?lang=th");
+  await page.locator("[name=email]").fill("phase1-contractor@example.test");
+  await page.locator("[name=password]").fill(password!);
+  await page.getByRole("button", { name: "เข้าสู่ระบบ", exact: true }).click();
+  await expect(page).toHaveURL(/workspace/);
+  await page.goto("/work/" + task);
+}
+const sendUpdate = (page: Page) => page.getByRole("button", { name: "ส่งให้ทีมไซต์ตรวจ" }).click();
+
+test.describe("contractor", () => {
+  test.beforeEach(clearUpdates);
+  test.afterAll(clearUpdates);
+
+  test("an oversized file stops the send with the reason", async ({ page }) => {
+    await openTask(page);
+    await page.locator("input[type=file]").setInputFiles([
+      ...photos(1),
+      { name: "big.heic", mimeType: "image/heic", buffer: Buffer.alloc(16 * 1024 * 1024, 1) },
+    ]);
+    await page.getByLabel("ทำอะไรไปบ้าง").fill("ทดสอบไฟล์ใหญ่");
+    await sendUpdate(page);
+    await expect(page.getByRole("alert").filter({ hasText: "15 MB" })).toBeVisible({ timeout: 20_000 });
+    expect(ok(await admin().from("task_updates").select("id").eq("assignment_id", task))).toHaveLength(0);
+  });
+
+  // Sends three photos; the second upload fails.
+  async function failSecond(page: Page) {
+    await openTask(page);
+    const tried: string[] = [];
+    await page.route("**/storage/v1/object/task-files/**", (route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      tried.push(route.request().url().split("/").pop()!);
+      return tried.length === 2
+        ? route.fulfill({ status: 500, contentType: "application/json", body: '{"message":"server error"}' })
+        : route.continue();
+    });
+    await page.locator("input[type=file]").setInputFiles(photos(3));
+    await page.getByLabel("ทำอะไรไปบ้าง").fill("ทดสอบส่งซ้ำ");
+    await sendUpdate(page);
+    await expect(page.getByRole("alert").filter({ hasText: /./ })).toBeVisible({ timeout: 20_000 });
+    return tried;
+  }
+  const rows = async () => ok(await admin().from("task_files").select("id").eq("assignment_id", task));
+
+  test("a retry uploads only what is missing", async ({ page }) => {
+    const tried = await failSecond(page);
+    await sendUpdate(page);
+    await expect(page.getByText("รอทีมไซต์ตรวจ")).toBeVisible({ timeout: 20_000 });
+    expect(tried).toHaveLength(4); // 1 ok, 2 fails; retry: 2 and 3 only
+    expect(tried.filter((id) => id === tried[0])).toHaveLength(1);
+    expect(await rows()).toHaveLength(3);
+  });
+
+  test("photos swapped out after a failed send are not sent", async ({ page }) => {
+    await failSecond(page);
+    await page.locator("input[type=file]").setInputFiles(photos(1));
+    await sendUpdate(page);
+    await expect(page.getByText("รอทีมไซต์ตรวจ")).toBeVisible({ timeout: 20_000 });
+    expect(await rows()).toHaveLength(1);
+  });
 });

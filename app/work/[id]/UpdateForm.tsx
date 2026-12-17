@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { compress } from "@/lib/draft-store";
+import { compress, isUploadable } from "@/lib/draft-store";
 import { Icon } from "@/lib/icons";
 import { translator, type Lang } from "@/lib/i18n";
 
@@ -25,6 +25,17 @@ export default function UpdateForm({ taskId, lang, returned }: Props) {
     setBusy(true);
     setError(null);
     try {
+      // Prepare everything before writing, one photo at a time (memory), so a
+      // file the server would refuse stops the send with the reason.
+      const photos: { id: string; blob: Blob; type: string }[] = [];
+      let unusable = 0;
+      for (const [i, file] of files.entries()) {
+        const photo = await compress(file);
+        if (isUploadable(photo)) photos.push({ id: await stableId(updateId, i, file), ...photo });
+        else unusable++;
+      }
+      if (unusable) return setError(t("entry.error.photo_unusable", { n: unusable }));
+
       const db = createClient();
       if (returned) {
         const saved = await db.from("task_updates").update({ body: body.trim() }).eq("id", updateId);
@@ -34,15 +45,34 @@ export default function UpdateForm({ taskId, lang, returned }: Props) {
           { onConflict: "id", ignoreDuplicates: true });
         if (saved.error) throw saved.error;
       }
-      for (const [i, file] of files.entries()) {
-        const photo = await compress(file);
-        const id = await stableId(updateId, i, file);
+      // Files already on the server are not sent again.
+      const folder = `${taskId}/${updateId}`;
+      const bucket = db.storage.from("task-files");
+      const stored = await bucket.list(folder, { limit: 1000 });
+      const have = new Set(stored.data?.map((f) => f.name));
+      for (const photo of photos) {
+        const { id } = photo;
+        if (have.has(id)) continue;
         const row = await db.from("task_files").upsert(
           { id, update_id: updateId, assignment_id: taskId, mime_type: photo.type, byte_size: photo.blob.size },
           { onConflict: "id", ignoreDuplicates: true });
         if (row.error) throw row.error;
-        const up = await db.storage.from("task-files").upload(`${taskId}/${updateId}/${id}`, photo.blob, { contentType: photo.type });
+        const up = await bucket.upload(`${folder}/${id}`, photo.blob, { contentType: photo.type });
         if (up.error && !/exist|duplicate/i.test(up.error.message)) throw up.error;
+      }
+      // A failed send may have left photos the author has since swapped out. A
+      // returned update keeps its earlier files; only empty rows go there.
+      if (!stored.error) {
+        const wanted = new Set(photos.map((p) => p.id));
+        const rows = await db.from("task_files").select("id").eq("update_id", updateId);
+        if (rows.error) throw rows.error;
+        const stale = rows.data.map((r) => r.id as string).filter((id) => !wanted.has(id) && (!returned || !have.has(id)));
+        if (stale.length) {
+          const gone = await bucket.remove(stale.map((id) => `${folder}/${id}`));
+          if (gone.error) throw gone.error;
+          const dropped = await db.from("task_files").delete().in("id", stale);
+          if (dropped.error) throw dropped.error;
+        }
       }
       const sent = await db.rpc("send_task_update", { p_update: updateId });
       if (sent.error) throw sent.error;
