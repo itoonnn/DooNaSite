@@ -159,11 +159,14 @@ test.describe("contractor", () => {
 
   test("a retry uploads only what is missing", async ({ page }) => {
     const tried = await failSecond(page);
+    await page.getByLabel("ทำอะไรไปบ้าง").fill("ข้อความที่แก้หลังส่งล้ม");
     await sendUpdate(page);
     await expect(page.getByText("รอทีมไซต์ตรวจ")).toBeVisible({ timeout: 20_000 });
     expect(tried).toHaveLength(4); // 1 ok, 2 fails; retry: 2 and 3 only
     expect(tried.filter((id) => id === tried[0])).toHaveLength(1);
     expect(await rows()).toHaveLength(3);
+    expect(ok(await admin().from("task_updates").select("body").eq("assignment_id", task)))
+      .toEqual([{ body: "ข้อความที่แก้หลังส่งล้ม" }]);
   });
 
   test("photos swapped out after a failed send are not sent", async ({ page }) => {

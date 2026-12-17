@@ -37,14 +37,14 @@ export default function UpdateForm({ taskId, lang, returned }: Props) {
       if (unusable) return setError(t("entry.error.photo_unusable", { n: unusable }));
 
       const db = createClient();
-      if (returned) {
-        const saved = await db.from("task_updates").update({ body: body.trim() }).eq("id", updateId);
-        if (saved.error) throw saved.error;
-      } else {
+      if (!returned) {
         const saved = await db.from("task_updates").upsert({ id: updateId, assignment_id: taskId, body: body.trim() },
           { onConflict: "id", ignoreDuplicates: true });
         if (saved.error) throw saved.error;
       }
+      // The row may be from a failed attempt: send what the box says now.
+      const text = await db.from("task_updates").update({ body: body.trim() }).eq("id", updateId);
+      if (text.error) throw text.error;
       // Files already on the server are not sent again.
       const folder = `${taskId}/${updateId}`;
       const bucket = db.storage.from("task-files");
