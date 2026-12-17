@@ -55,6 +55,8 @@ const th = {
   "entry.addPhoto": "ถ่ายรูป / เลือกรูป",
   "entry.removePhoto": "เอารูปออก",
   "entry.photoHint": "อย่างน้อย 1 รูป เลือกได้หลายรูป",
+  "entry.preparing": "กำลังเตรียมรูป {done}/{total}",
+  "entry.error.photo_unusable": "เพิ่มรูปไม่ได้ {n} ไฟล์ เพราะใหญ่เกิน 15 MB หรือเป็นชนิดที่ใช้ไม่ได้ ลองถ่ายใหม่หรือเลือกรูปอื่น",
   "entry.description": "รายละเอียดงาน (ภาษาไทย)",
   "entry.descriptionPlaceholder": "ทำอะไร ที่ไหน ปริมาณเท่าไร",
   "entry.more": "ข้อมูลเพิ่มเติม (ไม่บังคับ)",

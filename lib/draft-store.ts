@@ -23,6 +23,8 @@ export type LocalDraft = {
   nextPlan: string;
   sourceLang?: string;
   photos: LocalPhoto[];
+  /** Photos the author removed that an earlier, failed send may have left on the server. */
+  removed?: string[];
   updatedAt: number;
   stage?: DraftStage;
   siteId?: string;
@@ -69,6 +71,11 @@ export async function listDrafts(userId: string) {
   return all.filter((d) => d.key.startsWith(userId + ":"));
 }
 export const isQuotaError = (e: unknown) => (e as { name?: string })?.name === "QuotaExceededError";
+
+// Mirrors the limits of the photo bucket and the attachments table. A file that
+// breaks them (usually one the browser could not downscale) can never be sent.
+export const isUploadable = (photo: { blob: Blob; type: string }) =>
+  photo.blob.size > 0 && photo.blob.size <= 15 * 1024 * 1024 && /^image\/(jpeg|png|webp|heic|heif)$/.test(photo.type);
 
 // Downscale large phone photos before upload; keeps the original if the browser
 // cannot decode it (for example HEIC outside Safari).

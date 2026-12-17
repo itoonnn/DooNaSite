@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
-import { compress, deleteDraft, draftKey, isQuotaError, loadDraft, saveDraft, type DraftStage, type LocalDraft, type LocalPhoto } from "@/lib/draft-store";
+import { compress, deleteDraft, draftKey, isQuotaError, isUploadable, loadDraft, saveDraft, type DraftStage, type LocalDraft, type LocalPhoto } from "@/lib/draft-store";
 import { isNetworkError } from "@/lib/outbox";
 import { isConflict, removeRemotePhoto, syncEntry, type Progress, type Translation } from "@/lib/entry-sync";
 import { errorKey, isLang, LANG_NAMES, LANG_TAGS, LANGS, translator, type Lang, type MessageKey } from "@/lib/i18n";
@@ -56,6 +56,9 @@ export default function EntryForm({ userId, siteId, siteName, date, dateLabel, p
   });
   const [local, setLocal] = useState<LocalPhoto[]>([]);
   const [remote, setRemote] = useState(initial?.attachments ?? []);
+  const [removed, setRemoved] = useState<string[]>([]);
+  const [preparing, setPreparing] = useState<{ done: number; total: number } | null>(null);
+  const [unusable, setUnusable] = useState(0);
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [step, setStep] = useState<Step>("capture");
@@ -90,6 +93,7 @@ export default function EntryForm({ userId, siteId, siteName, date, dateLabel, p
         setFields({ phaseId: saved.phaseId, description: saved.description, location: saved.location,
           workers: saved.workers, materials: saved.materials, nextPlan: saved.nextPlan });
         setLocal(saved.photos);
+        setRemoved(saved.removed ?? []);
         if (multilingual && isLang(saved.sourceLang)) setSourceLang(saved.sourceLang);
         const restored = { phaseId: saved.phaseId, description: saved.description, location: saved.location,
           workers: saved.workers, materials: saved.materials, nextPlan: saved.nextPlan };
@@ -106,30 +110,47 @@ export default function EntryForm({ userId, siteId, siteName, date, dateLabel, p
     if (!ready || (step !== "capture" && step !== "review")) return;
     const timer = setTimeout(() => {
       const same = JSON.stringify([fields, local.map((x) => x.id)]) === loaded.current.snapshot;
-      saveDraft({ key, entryId, ...fields, sourceLang, photos: local, updatedAt: Date.now(),
+      saveDraft({ key, entryId, ...fields, sourceLang, photos: local, removed, updatedAt: Date.now(),
         siteId, siteName, date, stage: same ? loaded.current.stage : "editing", base: base.current })
         .catch((e) => isQuotaError(e) && setNotice({ tone: "error", key: "entry.error.storage" }));
     }, 400);
     return () => clearTimeout(timer);
-  }, [fields, local, ready, key, entryId, step, sourceLang, siteId, siteName, date]);
+  }, [fields, local, removed, ready, key, entryId, step, sourceLang, siteId, siteName, date]);
 
   const urlOf = (p: LocalPhoto) => {
     let u = urls.current.get(p.id);
     if (!u) urls.current.set(p.id, (u = URL.createObjectURL(p.blob)));
     return u;
   };
+  // After a failed send a photo can be both on the server and still here.
   const shown: Shown[] = [
-    ...remote.map((a) => ({ id: a.id, url: "/api/media/" + a.id + "?w=320", remote: a.storage_path })),
+    ...remote.filter((a) => !removed.includes(a.id) && !local.some((p) => p.id === a.id)).map((a) => ({ id: a.id, url: "/api/media/" + a.id + "?w=320", remote: a.storage_path })),
     ...local.map((p) => ({ id: p.id, url: urlOf(p) })),
   ];
   const phase = phases.find((p) => p.id === fields.phaseId);
 
+  // One photo at a time: decoding many camera photos at once can exhaust a
+  // phone's memory. Each one appears (and is saved) as soon as it is ready.
   async function addPhotos(files: FileList | null) {
     if (!files?.length) return;
-    const added = await Promise.all([...files].map(async (f) =>
-      ({ id: crypto.randomUUID(), ...(await compress(f)), takenAt: await takenAt(f) })));
-    setLocal((cur) => [...cur, ...added]);
+    const list = [...files]; // the input is cleared right after this call
     setNotice(null);
+    setUnusable(0);
+    try {
+      for (const [i, file] of list.entries()) {
+        setPreparing({ done: i + 1, total: list.length });
+        await new Promise((r) => setTimeout(r, 30)); // let the progress paint
+        const photo = await compress(file);
+        if (!isUploadable(photo)) {
+          setUnusable((n) => n + 1);
+          continue;
+        }
+        const added = { id: crypto.randomUUID(), ...photo, takenAt: await takenAt(file) };
+        setLocal((cur) => [...cur, added]);
+      }
+    } finally {
+      setPreparing(null);
+    }
   }
 
   async function removePhoto(photo: Shown) {
@@ -138,6 +159,7 @@ export default function EntryForm({ userId, siteId, siteName, date, dateLabel, p
       const u = urls.current.get(photo.id);
       if (u) URL.revokeObjectURL(u);
       urls.current.delete(photo.id);
+      setRemoved((cur) => [...cur, photo.id]);
       return;
     }
     try {
@@ -166,6 +188,7 @@ export default function EntryForm({ userId, siteId, siteName, date, dateLabel, p
   // Thai input goes as is. Other languages: translate to Thai, then translate
   // that Thai back into the reviewer's language so they can confirm meaning.
   async function review() {
+    if (preparing) return;
     if (!shown.length) return setNotice({ tone: "error", key: "entry.error.photo_required" });
     if (!fields.description.trim()) return setNotice({ tone: "error", key: "entry.error.description_required" });
     if (!fields.phaseId) return setPickPhase(true);
@@ -193,7 +216,7 @@ export default function EntryForm({ userId, siteId, siteName, date, dateLabel, p
   // Confirmed but not sent: keep everything on the device for the outbox.
   async function keepLocally(stage: DraftStage) {
     const draft: LocalDraft = {
-      key, entryId, ...fields, sourceLang, photos: local, updatedAt: Date.now(), siteId, siteName, date, stage,
+      key, entryId, ...fields, sourceLang, photos: local, removed, updatedAt: Date.now(), siteId, siteName, date, stage,
       base: base.current,
       translation: stage === "queued" ? tr ?? undefined : undefined,
       help: needHelp && helpText.trim() ? { id: helpId, title: helpText.trim() } : undefined,
@@ -211,7 +234,7 @@ export default function EntryForm({ userId, siteId, siteName, date, dateLabel, p
   async function send() {
     setBusy(true);
     setConflict(null);
-    const draft: LocalDraft = { key, entryId, ...fields, sourceLang, photos: local, updatedAt: Date.now(), siteId, siteName, date, base: base.current };
+    const draft: LocalDraft = { key, entryId, ...fields, sourceLang, photos: local, removed, updatedAt: Date.now(), siteId, siteName, date, base: base.current };
     if (!navigator.onLine) {
       try { await keepLocally("queued"); setStep("queued"); } catch { /* notice shown */ }
       return setBusy(false);
@@ -394,7 +417,7 @@ export default function EntryForm({ userId, siteId, siteName, date, dateLabel, p
           <button type="button" className="btn btn-secondary" onClick={() => { setTr(null); setStep("capture"); }} disabled={busy}>
             <Icon name="pencil" />{t("entry.edit")}
           </button>
-          <button type="button" className="btn btn-lg" onClick={send} disabled={busy}>
+          <button type="button" className="btn btn-lg" onClick={send} disabled={busy || !!preparing}>
             <Icon name="send" />{t("entry.send")}
           </button>
         </div>}
@@ -413,7 +436,7 @@ export default function EntryForm({ userId, siteId, siteName, date, dateLabel, p
             <Icon name="camera" size={40} />
             <span className="capture-title">{t("entry.capture")}</span>
             <span className="hint">{t("entry.photoHint")}</span>
-            <input type="file" accept="image/*" multiple onChange={(e) => { addPhotos(e.target.files); e.target.value = ""; }} />
+            <input type="file" accept="image/*" multiple disabled={!!preparing || translating} onChange={(e) => { addPhotos(e.target.files); e.target.value = ""; }} />
           </label>
         ) : (
           <div className="photos" aria-label={t("entry.photos")}>
@@ -430,9 +453,15 @@ export default function EntryForm({ userId, siteId, siteName, date, dateLabel, p
             <label className="photo-add">
               <Icon name="camera" size={26} />
               <span>{t("entry.captureMore")}</span>
-              <input type="file" accept="image/*" multiple onChange={(e) => { addPhotos(e.target.files); e.target.value = ""; }} />
+              <input type="file" accept="image/*" multiple disabled={!!preparing || translating} onChange={(e) => { addPhotos(e.target.files); e.target.value = ""; }} />
             </label>
           </div>
+        )}
+        <p className={preparing ? "notice attention" : "visually-hidden"} aria-live="polite">
+          {preparing && <><Icon name="upload" />{t("entry.preparing", preparing)}</>}
+        </p>
+        {unusable > 0 && (
+          <p className="notice error" role="alert"><Icon name="alert" />{t("entry.error.photo_unusable", { n: unusable })}</p>
         )}
       </div>
 
@@ -533,7 +562,7 @@ export default function EntryForm({ userId, siteId, siteName, date, dateLabel, p
       </div>
 
       {status}
-      <button type="submit" className="btn btn-lg btn-block" disabled={!ready || translating}>
+      <button type="submit" className="btn btn-lg btn-block" disabled={!ready || translating || !!preparing}>
         <Icon name="check" />{translating ? t("tr.translating") : t("entry.review")}
       </button>
     </form>

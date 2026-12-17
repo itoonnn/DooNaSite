@@ -45,6 +45,8 @@ export const km: Dict = {
   "entry.photos": "រូបការដ្ឋាន",
   "entry.removePhoto": "ដករូបចេញ",
   "entry.photoHint": "យ៉ាងតិច 1 រូប អាចជ្រើសច្រើន",
+  "entry.preparing": "កំពុងរៀបចំរូប {done}/{total}",
+  "entry.error.photo_unusable": "មិនបានបន្ថែមឯកសារ {n} ទេ ព្រោះធំជាង 15 MB ឬជាប្រភេទដែលប្រើមិនបាន។ សូមថតម្តងទៀត ឬជ្រើសរូបផ្សេង",
   "entry.description": "ការងារដែលបានធ្វើ",
   "entry.descriptionPlaceholder": "ធ្វើអ្វី នៅឯណា ប៉ុន្មាន",
   "entry.more": "ព័ត៌មានបន្ថែម (មិនបង្ខំ)",

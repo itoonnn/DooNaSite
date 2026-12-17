@@ -45,6 +45,8 @@ export const lo: Dict = {
   "entry.photos": "ຮູບໜ້າງານ",
   "entry.removePhoto": "ເອົາຮູບອອກ",
   "entry.photoHint": "ຢ່າງໜ້ອຍ 1 ຮູບ ເລືອກໄດ້ຫຼາຍຮູບ",
+  "entry.preparing": "ກຳລັງກຽມຮູບ {done}/{total}",
+  "entry.error.photo_unusable": "ບໍ່ໄດ້ເພີ່ມ {n} ໄຟລ໌ ເພາະໃຫຍ່ເກີນ 15 MB ຫຼື ເປັນຊະນິດທີ່ໃຊ້ບໍ່ໄດ້ ກະລຸນາຖ່າຍໃໝ່ ຫຼື ເລືອກຮູບອື່ນ",
   "entry.description": "ວຽກທີ່ເຮັດ",
   "entry.descriptionPlaceholder": "ເຮັດຫຍັງ ຢູ່ໃສ ຈັກເທົ່າໃດ",
   "entry.more": "ຂໍ້ມູນເພີ່ມເຕີມ (ບໍ່ບັງຄັບ)",

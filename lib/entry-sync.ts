@@ -82,17 +82,38 @@ export async function syncEntry(
     // here are not conflicts. (Callers persist the draft object they passed.)
     draft.base = saved.data.updated_at;
 
+    const folder = `${where.siteId}/${draft.entryId}`;
+    // A failed send leaves rows without files; submit_entry rejects the entry
+    // while one remains, so drop whatever the author has removed since.
+    if (draft.removed?.length) {
+      const files = await db.storage.from("report-files").remove(draft.removed.map((id) => `${folder}/${id}`));
+      if (files.error) throw files.error;
+      const rows = await db.from("attachments").delete().in("id", draft.removed).eq("entry_id", draft.entryId);
+      if (rows.error) throw rows.error;
+    }
+
+    // Files already on the server are not sent again: a retry on mobile data
+    // only pays for what is missing. If the listing fails, send everything.
+    const stored = draft.photos.length
+      ? await db.storage.from("report-files").list(folder, { limit: 1000 })
+      : null;
+    const have = new Set(stored?.data?.map((f) => f.name));
+
     const total = draft.photos.length;
     let done = 0;
     opts.onProgress?.({ done, total });
     for (const photo of draft.photos) {
+      if (have.has(photo.id)) {
+        opts.onProgress?.({ done: ++done, total });
+        continue;
+      }
       const row = await db.from("attachments").upsert(
         { id: photo.id, entry_id: draft.entryId, site_id: where.siteId, mime_type: photo.type, byte_size: photo.blob.size,
           taken_at: photo.takenAt ?? null },
         { onConflict: "id", ignoreDuplicates: true },
       );
       if (row.error) throw row.error;
-      const path = `${where.siteId}/${draft.entryId}/${photo.id}`;
+      const path = `${folder}/${photo.id}`;
       const up = await db.storage.from("report-files").upload(path, photo.blob, { contentType: photo.type, upsert: false });
       if (up.error && !/exist|duplicate/i.test(up.error.message)) throw up.error;
       opts.onProgress?.({ done: ++done, total });

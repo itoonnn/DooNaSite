@@ -45,6 +45,8 @@ export const my: Dict = {
   "entry.photos": "ဆိုက်ဓာတ်ပုံ",
   "entry.removePhoto": "ဓာတ်ပုံ ဖယ်ရန်",
   "entry.photoHint": "အနည်းဆုံး ၁ ပုံ၊ အများအပြား ရွေးနိုင်သည်",
+  "entry.preparing": "ဓာတ်ပုံ ပြင်ဆင်နေသည် {done}/{total}",
+  "entry.error.photo_unusable": "ဖိုင် {n} ခု မထည့်နိုင်ပါ။ 15 MB ထက်ကြီးသည် သို့မဟုတ် အသုံးမပြုနိုင်သော အမျိုးအစားဖြစ်သည်။ ထပ်ရိုက်ပါ သို့မဟုတ် အခြားပုံ ရွေးပါ",
   "entry.description": "လုပ်ခဲ့သော အလုပ်",
   "entry.descriptionPlaceholder": "ဘာလုပ်၊ ဘယ်မှာ၊ ဘယ်လောက်",
   "entry.more": "အသေးစိတ် ထပ်ဖြည့်ရန် (မဖြစ်မနေမဟုတ်)",

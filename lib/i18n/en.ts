@@ -53,6 +53,8 @@ export const en: Dict = {
   "entry.addPhoto": "Take / choose photo",
   "entry.removePhoto": "Remove photo",
   "entry.photoHint": "At least 1 photo, several allowed",
+  "entry.preparing": "Preparing photos {done}/{total}",
+  "entry.error.photo_unusable": "{n} file(s) not added: over 15 MB or an unsupported type. Take the photo again or choose another.",
   "entry.description": "What was done",
   "entry.descriptionPlaceholder": "What, where, how much",
   "entry.more": "More details (optional)",
